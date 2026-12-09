@@ -8,6 +8,33 @@ const NODE_W = 244;
 const NODE_TOP = 48;
 const NODE_ROW = 54;
 
+const TEMPLATE_CATALOG = [{
+  id: 'z-image-turbo', name: 'Z-Image Turbo', category: 'Text to Image',
+  description: 'Comfy-Org official workflow · 8 steps · BF16',
+  source: 'https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_z_image_turbo.json',
+  models: [
+    { node: 'UNETLoader', input: 'unet_name', file: 'z_image_turbo_bf16.safetensors', folder: 'diffusion_models' },
+    { node: 'CLIPLoader', input: 'clip_name', file: 'qwen_3_4b.safetensors', folder: 'text_encoders' },
+    { node: 'VAELoader', input: 'vae_name', file: 'ae.safetensors', folder: 'vae' }
+  ]
+}];
+
+function makeTemplateWorkflow(templateId) {
+  if (templateId !== 'z-image-turbo') return {};
+  return {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'z_image_turbo_bf16.safetensors', weight_dtype: 'default' } },
+    '2': { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen_3_4b.safetensors', type: 'lumina2', device: 'default' } },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: 'ae.safetensors' } },
+    '4': { class_type: 'CLIPTextEncode', inputs: { text: 'A cinematic portrait, natural skin texture, detailed lighting', clip: ['2', 0] } },
+    '5': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+    '6': { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['1', 0], shift: 3 } },
+    '7': { class_type: 'EmptySD3LatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
+    '8': { class_type: 'KSampler', inputs: { seed: 0, steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1, model: ['6', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['7', 0] } },
+    '9': { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
+    '10': { class_type: 'SaveImage', inputs: { filename_prefix: 'z-image-turbo', images: ['9', 0] } }
+  };
+}
+
 function defaultValue(type, config = {}) {
   if (Object.prototype.hasOwnProperty.call(config, 'default')) return config.default;
   if (Array.isArray(type)) return type[0] ?? '';
@@ -53,6 +80,7 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
   const [activeNode, setActiveNode] = useState('');
   const [linkSource, setLinkSource] = useState(null);
   const [showLibrary, setShowLibrary] = useState(true);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
 
   const graph = useMemo(() => {
     try {
@@ -227,6 +255,34 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
       </div>
 
       {!connected && <div className="panel">เชื่อมต่อ ComfyUI ก่อน เพื่อโหลด Node และส่ง Workflow</div>}
+      <div className="panel workflow-template-picker">
+        <div className="row"><b>Workflow Templates</b><span className="hint">Official ComfyUI</span></div>
+        <p className="hint">เลือกเทมเพลตเพื่อโหลดกราฟพร้อมใช้งานลงใน Workflow Editor</p>
+        <div className="workflow-add-row">
+          <select value={selectedTemplate} onChange={e => {
+            const id = e.target.value;
+            setSelectedTemplate(id);
+            if (!id) return;
+            const next = makeTemplateWorkflow(id);
+            setGraph(next);
+            setPositions(initialPositions(next));
+            setActiveNode('');
+            setLinkSource(null);
+            setMessage('โหลด Z-Image Turbo template แล้ว · ตรวจสอบรายการโมเดลก่อนส่งงาน');
+          }}>
+            <option value="">เลือก Template…</option>
+            {TEMPLATE_CATALOG.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <a className="small-btn" href={TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.source || 'https://github.com/Comfy-Org/workflow_templates'} target="_blank" rel="noreferrer">ต้นฉบับ</a>
+        </div>
+        {selectedTemplate && <div className="template-model-list">
+          <b>{TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.description}</b>
+          <p className="hint">ไฟล์ที่เทมเพลตต้องใช้:</p>
+          {TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.models.map(model => (
+            <div className="template-model-row" key={model.file}><span>{model.file}</span><small>models/{model.folder}</small></div>
+          ))}
+        </div>}
+      </div>
 
       <div className="workflow-toolbar">
         <button className="small-btn" onClick={() => setShowLibrary(v => !v)}><Search size={14} /> Node Library</button>
@@ -378,7 +434,7 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
       <button className="primary full workflow-run" onClick={run} disabled={!connected || !Object.keys(graph || {}).length}>
         <Play size={17} /> ส่ง Workflow ไปสร้างภาพ
       </button>
-      <p className="hint workflow-note">Canvas รุ่นนี้แก้ไข ComfyUI API Prompt ได้โดยตรง ส่วนไฟล์ workflow แบบกราฟ UI มาตรฐานของ ComfyUI ยังต้องเพิ่มตัวแปลงรูปแบบในขั้นต่อไป</p>
+      <p className="hint workflow-note">Template ที่เลือกจะถูกแปลงเป็น ComfyUI API Prompt สำหรับส่งงานโดยตรง · รองรับการ Import / Export API JSON</p>
     </section>
   );
 }
