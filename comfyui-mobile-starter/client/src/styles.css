@@ -388,3 +388,26 @@ main { padding: 18px; }
   .bottom-nav button { gap: 4px; }
   .panel { padding: 12px; }
 }
+
+/* Workflow editor */
+.workflow-page h1 { font-size: 22px; margin: 0; }
+.workflow-page .section-heading { align-items: flex-start; }
+.workflow-page .section-heading > svg { color: #a49cff; flex: 0 0 auto; }
+.workflow-search { display: flex; align-items: center; gap: 9px; padding: 0 12px; margin: 10px 0; border: 1px solid #34415e; border-radius: 10px; background: #0b1322; color: #8f9db8; }
+.workflow-search input { flex: 1; min-width: 0; margin: 0; padding: 12px 0; border: 0; background: transparent; color: #eef2ff; outline: none; }
+.workflow-search input:focus { box-shadow: none; }
+.file-import { display: inline-flex !important; align-items: center; gap: 6px; border: 1px solid #34425e; border-radius: 9px; background: #151f33; padding: 7px 10px !important; margin: 0 !important; color: #cbd5ef !important; font-size: 11px !important; cursor: pointer; }
+.file-import input { display: none; }
+.workflow-json { width: 100%; min-height: 48vh; padding: 12px; border: 1px solid #34415e; border-radius: 10px; background: #080f1d; color: #d6def3; font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; tab-size: 2; }
+.workflow-json:focus { outline: none; border-color: #8178ff; box-shadow: 0 0 0 3px #8178ff22; }
+.workflow-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.workflow-error, .workflow-message { padding: 10px; border-radius: 9px; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.workflow-error { color: #ffb3c1; background: #3a1d2a; border: 1px solid #71364b; }
+.workflow-message { color: #a8f0d0; background: #12352e; border: 1px solid #23634e; }
+.workflow-run { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.workflow-note { margin: 10px 2px 18px; }
+.bottom-nav button { padding-inline: 2px; }
+@media (max-width: 380px) {
+  .bottom-nav small { font-size: 8px; }
+  .bottom-nav button svg { width: 17px; height: 17px; }
+}
