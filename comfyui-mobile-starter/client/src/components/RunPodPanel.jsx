@@ -16,6 +16,7 @@ export default function RunPodPanel() {
   const [secret, setSecret] = useState(localStorage.getItem('app_secret') || '');
   const [gpus, setGpus] = useState([]);
   const [pods, setPods] = useState([]);
+  const [readiness, setReadiness] = useState({});
   const [gpuId, setGpuId] = useState('');
   const [diskGb, setDiskGb] = useState(100);
   const [cloud, setCloud] = useState('COMMUNITY');
@@ -91,6 +92,16 @@ export default function RunPodPanel() {
     const timer = window.setInterval(loadPods, 15000);
     return () => window.clearInterval(timer);
   }, [apiUrl, secret, loadPods]);
+
+  async function checkReadiness(id) {
+    setReadiness(current => ({ ...current, [id]: { loading: true } }));
+    try {
+      const result = await callApi(`/runpod/pods/${encodeURIComponent(id)}/readiness`);
+      setReadiness(current => ({ ...current, [id]: result }));
+    } catch (e) {
+      setReadiness(current => ({ ...current, [id]: { loading: false, error: e.message } }));
+    }
+  }
 
   async function createPod() {
     if (!gpuId) return setError('เลือก GPU ก่อน');
@@ -226,10 +237,21 @@ export default function RunPodPanel() {
             {pod.runtime?.uptimeInSeconds != null && <p className="hint">Uptime: {Math.floor(pod.runtime.uptimeInSeconds / 60)} min</p>}
             {running && <p className="runpod-policy"><AlertTriangle size={14} /> Pod ทำงานอยู่และอาจมีค่าใช้จ่ายต่อเนื่อง</p>}
             <div className="pod-actions">
+              {running && <button className="small-btn" onClick={() => checkReadiness(id)} disabled={readiness[id]?.loading || busy}><RefreshCw size={14} /> {readiness[id]?.loading ? 'Checking...' : 'Check ComfyUI'}</button>}
               {stopped && <button className="small-btn" onClick={() => podAction(id, 'start')} disabled={busy}><Power size={14} /> Start</button>}
               {running && <button className="small-btn" onClick={() => podAction(id, 'stop')} disabled={busy}><Power size={14} /> Stop</button>}
               <button className="danger" onClick={() => podAction(id, 'terminate')} disabled={busy}><Trash2 size={14} /> Terminate</button>
             </div>
+            {readiness[id]?.ready && (
+              <div className="readiness-ready">
+                <b>ComfyUI is Ready</b>
+                <a href={readiness[id].comfyuiUrl} target="_blank" rel="noreferrer">{readiness[id].comfyuiUrl}</a>
+                <small>ลิงก์ HTTP Proxy นี้เปิดสาธารณะและไม่มีการยืนยันตัวตนในตัว RunPod ควรเพิ่มระบบป้องกันก่อนใช้กับข้อมูลส่วนตัว</small>
+              </div>
+            )}
+            {readiness[id] && !readiness[id].ready && !readiness[id].loading && (
+              <p className="hint">{readiness[id].reason || readiness[id].error || 'ComfyUI ยังไม่พร้อม'}</p>
+            )}
           </div>
         );
       })}
