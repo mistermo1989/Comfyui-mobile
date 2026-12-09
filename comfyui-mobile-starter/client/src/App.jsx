@@ -2,11 +2,16 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   Activity, Box, Cloud, Home,
   Settings, Wifi, WifiOff, RefreshCw, Server,
-  Play, Download, Clock, CheckCircle, AlertCircle, Workflow
+  Play, Clock, CheckCircle, AlertCircle, Workflow
 } from 'lucide-react';
 import WorkflowEditor from './components/WorkflowEditor.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
+const CLIENT_ID = localStorage.getItem('comfyui_mobile_client_id') || (() => {
+  const id = `comfyui-mobile-${Math.random().toString(36).slice(2)}`;
+  localStorage.setItem('comfyui_mobile_client_id', id);
+  return id;
+})();
 
 const TEMPLATE_CATALOG = [{
   id: 'z-image-turbo',
@@ -45,6 +50,7 @@ export default function App() {
   const [tab, setTab] = useState('Home');
   const [url, setUrl] = useState(SAVED_URL);
   const [connected, setConnected] = useState(false);
+  const [socketStatus, setSocketStatus] = useState('Disconnected');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [serverInfo, setServerInfo] = useState(null);
@@ -182,6 +188,58 @@ export default function App() {
   }, [connected, api]);
 
   useEffect(() => {
+    if (!connected || !url) {
+      setSocketStatus('Disconnected');
+      return undefined;
+    }
+
+    let socket;
+    let retryTimer;
+    let stopped = false;
+    const socketUrl = `${cleanUrl(url).replace(/^http/i, 'ws')}/ws?clientId=${encodeURIComponent(CLIENT_ID)}`;
+
+    const openSocket = () => {
+      if (stopped) return;
+      try {
+        socket = new WebSocket(socketUrl);
+        socket.onopen = () => setSocketStatus('Live');
+        socket.onmessage = event => {
+          let message;
+          try { message = JSON.parse(event.data); } catch { return; }
+          const data = message.data || {};
+          if (message.type === 'progress' && data.max) {
+            setGenerationMessage(`กำลังสร้างภาพ… ${Math.round((data.value / data.max) * 100)}%`);
+          } else if (message.type === 'execution_error') {
+            setError(data.exception_message || 'ComfyUI execution error');
+            setGenerationMessage('');
+          } else if (message.type === 'executing' && data.node == null) {
+            loadQueue();
+          } else if (message.type === 'status') {
+            setSocketStatus('Live');
+          }
+        };
+        socket.onerror = () => setSocketStatus('Reconnecting');
+        socket.onclose = () => {
+          setSocketStatus('Reconnecting');
+          if (!stopped) retryTimer = window.setTimeout(openSocket, 2500);
+        };
+      } catch {
+        setSocketStatus('Unavailable');
+      }
+    };
+
+    openSocket();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retryTimer);
+      if (socket) {
+        socket.onclose = null;
+        socket.close();
+      }
+    };
+  }, [connected, url, loadQueue]);
+
+  useEffect(() => {
     if (SAVED_URL) connect(SAVED_URL);
   }, []);
 
@@ -297,7 +355,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: workflowOverride || makeWorkflow(),
-          client_id: 'comfyui-mobile'
+          client_id: CLIENT_ID
         })
       });
 
@@ -454,7 +512,7 @@ export default function App() {
               <div className="stat">
                 <Activity />
                 <b>{connected ? 'API OK' : 'No API'}</b>
-                <small>Connection</small>
+                <small>HTTP API · {socketStatus} WS</small>
               </div>
             </div>
 
