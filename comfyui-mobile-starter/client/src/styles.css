@@ -411,3 +411,13 @@ main { padding: 18px; }
   .bottom-nav small { font-size: 8px; }
   .bottom-nav button svg { width: 17px; height: 17px; }
 }
+
+.workflow-node-card { margin: 10px 0; padding: 12px; border: 1px solid #2b3a56; border-radius: 11px; background: #0c1525; }
+.workflow-node-card > .row { margin-bottom: 8px; }
+.workflow-node-card b { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.workflow-input { display: block; margin: 9px 0 !important; }
+.workflow-input span { display: block; margin-bottom: 5px; color: #9eacc8; font-size: 10px; font-weight: 500; }
+.workflow-input input { width: 100%; min-height: 38px; padding: 8px 10px; margin: 0 !important; border: 1px solid #34415e; border-radius: 8px; background: #080f1d; color: #eef2ff; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.workflow-advanced { margin-top: 14px; border-top: 1px solid #2b3a56; padding-top: 12px; }
+.workflow-advanced summary { color: #a9b7d1; font-size: 11px; cursor: pointer; }
+.workflow-advanced .workflow-json { margin-top: 10px; }
