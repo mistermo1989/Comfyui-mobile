@@ -1,5 +1,3 @@
-import { api } from "../../scripts/api.js";
-
 const CHANNEL = "comfyui-mobile-bridge";
 const ALLOWED_APP_ORIGINS = new Set([
     "https://appassets.androidplatform.net",
@@ -39,7 +37,7 @@ function safeModelUrl(value) {
 }
 
 async function getRunpodDirectFolders() {
-    const response = await api.fetchApi("/server_download/folder_paths");
+    const response = await fetch("/server_download/folder_paths", { credentials: "same-origin" });
     if (!response.ok) throw new Error("ไม่พบ RunpodDirect: อ่าน folder_paths ไม่สำเร็จ");
     const folders = await response.json();
     if (!folders || typeof folders !== "object" || Array.isArray(folders)) {
@@ -49,7 +47,7 @@ async function getRunpodDirectFolders() {
 }
 
 async function checkModels(models) {
-    const response = await api.fetchApi("/object_info");
+    const response = await fetch("/object_info", { credentials: "same-origin" });
     if (!response.ok) throw new Error("ComfyUI อ่าน object_info ไม่สำเร็จ");
     const objectInfo = await response.json();
 
@@ -81,7 +79,7 @@ async function startDownloads(models) {
         }
 
         try {
-            const response = await api.fetchApi("/server_download/start", {
+            const response = await fetch("/server_download/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -107,7 +105,7 @@ async function startDownloads(models) {
 }
 
 async function getDownloadStatus() {
-    const response = await api.fetchApi("/server_download/status");
+    const response = await fetch("/server_download/status", { credentials: "same-origin" });
     if (!response.ok) throw new Error("อ่านสถานะการดาวน์โหลดไม่สำเร็จ");
     return response.json();
 }
