@@ -35,6 +35,27 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
   const nodeNames = useMemo(() => Object.keys(catalog).filter(name =>
     name.toLowerCase().includes(search.toLowerCase())
   ).slice(0, 100), [catalog, search]);
+  const parsedGraph = useMemo(() => {
+    try { return JSON.parse(source); } catch { return null; }
+  }, [source]);
+
+  function updateNodeInput(nodeId, inputName, rawValue, previousValue) {
+    let value = rawValue;
+    if (typeof previousValue === 'number') {
+      value = rawValue.trim() === '' ? 0 : Number(rawValue);
+      if (!Number.isFinite(value)) return;
+    } else if (typeof previousValue === 'boolean') {
+      value = rawValue === 'true';
+    } else if (previousValue === null || Array.isArray(previousValue) || typeof previousValue === 'object') {
+      try { value = JSON.parse(rawValue); } catch { value = rawValue; }
+    }
+    const next = { ...parsedGraph, [nodeId]: {
+      ...parsedGraph[nodeId],
+      inputs: { ...parsedGraph[nodeId].inputs, [inputName]: value }
+    }};
+    setSource(JSON.stringify(next, null, 2));
+    setError('');
+  }
 
   async function loadNodeCatalog() {
     if (!connected) return;
@@ -161,8 +182,30 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
             <input type="file" accept=".json,application/json" onChange={importWorkflow} />
           </label>
         </div>
-        <p className="hint">รูปแบบ API Prompt ของ ComfyUI ไม่ใช่ไฟล์ workflow แบบกราฟจากหน้าเว็บ ComfyUI</p>
-        <textarea className="workflow-json" spellCheck="false" value={source} onChange={e => setSource(e.target.value)} />
+        <p className="hint">แก้ค่าของแต่ละ Node ได้จากการ์ดด้านล่าง หรือแก้ JSON โดยตรงในโหมดขั้นสูง</p>
+        {parsedGraph && Object.entries(parsedGraph).map(([nodeId, node]) => (
+          <div className="workflow-node-card" key={nodeId}>
+            <div className="row">
+              <b>{node.class_type || 'Unknown Node'}</b>
+              <span className="pill">#{nodeId}</span>
+            </div>
+            {Object.entries(node.inputs || {}).map(([inputName, value]) => (
+              <label className="workflow-input" key={inputName}>
+                <span>{inputName}</span>
+                <input
+                  value={typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}
+                  onChange={e => updateNodeInput(nodeId, inputName, e.target.value, value)}
+                  placeholder="ค่า หรือ Link เช่น [\"1\", 0]"
+                />
+              </label>
+            ))}
+          </div>
+        ))}
+        {!parsedGraph && <p className="workflow-error">JSON ยังไม่ถูกต้อง จึงแสดง Node Editor ไม่ได้</p>}
+        <details className="workflow-advanced">
+          <summary>โหมดขั้นสูง: แก้ไข JSON โดยตรง</summary>
+          <textarea className="workflow-json" spellCheck="false" value={source} onChange={e => setSource(e.target.value)} />
+        </details>
         <div className="workflow-actions">
           <button className="small-btn" onClick={validate}>ตรวจสอบ JSON</button>
           <button className="small-btn" onClick={exportWorkflow}><Download size={14} /> Export</button>
