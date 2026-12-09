@@ -93,6 +93,17 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
     name.toLowerCase().includes(search.toLowerCase())
   ).slice(0, 150), [catalog, search]);
 
+  const selectedTemplateInfo = TEMPLATE_CATALOG.find(item => item.id === selectedTemplate);
+  const templateModelStatus = useMemo(() => {
+    if (!selectedTemplateInfo) return null;
+    if (!Object.keys(catalog).length) return 'unknown';
+    return selectedTemplateInfo.models.map(model => {
+      const choices = catalog?.[model.node]?.input?.required?.[model.input]?.[0];
+      const available = Array.isArray(choices) && choices.includes(model.file);
+      return { ...model, available };
+    });
+  }, [catalog, selectedTemplateInfo]);
+
   const edges = useMemo(() => {
     if (!graph) return [];
     const found = [];
@@ -276,10 +287,19 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
           <a className="small-btn" href={TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.source || 'https://github.com/Comfy-Org/workflow_templates'} target="_blank" rel="noreferrer">ต้นฉบับ</a>
         </div>
         {selectedTemplate && <div className="template-model-list">
-          <b>{TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.description}</b>
-          <p className="hint">ไฟล์ที่เทมเพลตต้องใช้:</p>
-          {TEMPLATE_CATALOG.find(item => item.id === selectedTemplate)?.models.map(model => (
-            <div className="template-model-row" key={model.file}><span>{model.file}</span><small>models/{model.folder}</small></div>
+          <b>{selectedTemplateInfo?.description}</b>
+          <div className="row">
+            <p className="hint">ตรวจสอบไฟล์โมเดลใน Pod</p>
+            <button className="small-btn" onClick={loadNodeCatalog} disabled={!connected || loading}>
+              <RefreshCw size={13} /> {loading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบ'}
+            </button>
+          </div>
+          {templateModelStatus === 'unknown' && <p className="hint">ยังไม่ได้ตรวจสอบ — กดปุ่มตรวจสอบเพื่ออ่านรายการโมเดลจาก ComfyUI</p>}
+          {Array.isArray(templateModelStatus) && templateModelStatus.map(model => (
+            <div className="template-model-row" key={model.file}>
+              <span>{model.file}<small>models/{model.folder}</small></span>
+              <b className={model.available ? 'model-present' : 'model-missing'}>{model.available ? 'พบใน Pod' : 'ไม่พบ'}</b>
+            </div>
           ))}
         </div>}
       </div>
