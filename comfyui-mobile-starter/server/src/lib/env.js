@@ -10,6 +10,14 @@ const schema = z.object({
   RUNPOD_VOLUME_GB: z.coerce.number().int().min(0).default(0),
   RUNPOD_POD_TEMPLATE_ID: z.string().optional().default(''),
   RUNPOD_POD_NAME: z.string().default('ComfyUI-Mobile')
+}).superRefine((value, ctx) => {
+  if (value.RUNPOD_VOLUME_GB !== 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['RUNPOD_VOLUME_GB'],
+      message: 'ComfyUI Mobile uses temporary storage; RUNPOD_VOLUME_GB must be 0'
+    });
+  }
 });
 
 const parsed = schema.safeParse(process.env);
