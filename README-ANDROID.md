@@ -45,16 +45,15 @@ Do not put the RunPod API key in the Android app. The app's App API Secret is on
 Terminating a Pod permanently removes its Pod and files on its ephemeral disk. Models, LoRAs, custom nodes, and unexported outputs must be downloaded again or will be lost. Export images before terminating.
 
 
-## ComfyUI Mobile Download Bridge (RunpodDirect)
+## Direct ComfyUI connection
 
-The Android app can start model downloads using the existing ComfyUI-RunpodDirect downloader. Install this small frontend extension once in the ComfyUI Pod:
+The current app connects directly to the ComfyUI server on the RunPod HTTP proxy (port 8188). It uses ComfyUI's standard HTTP API and WebSocket API. No ComfyUI Mobile Bridge, RunpodDirect, Render, external backend, RunPod API key, or Network Volume is required for connection, workflow submission, queue status, and image retrieval.
 
-1. Open ComfyUI Manager in the Pod.
-2. Choose **Install via Git URL** (or the equivalent custom-node Git install option).
-3. Paste `https://github.com/mistermo1989/Comfyui-mobile.git`.
-4. Install, then restart ComfyUI / the Pod.
-5. Reconnect ComfyUI Mobile. In **Templates**, check models; missing Hugging Face models will have a working **Download to Pod** action.
+1. Start the ComfyUI Pod in RunPod.
+2. Copy the HTTPS URL for exposed port 8188.
+3. Paste that URL into **Settings → ComfyUI URL** in the app.
+4. Tap **Connect / Check**.
 
-The extension is frontend-only. It does not run a separate server, request a RunPod API key, create a network volume, or add a hosted backend. It accepts messages only from the Android app asset origin and local Vite development origins, then calls RunpodDirect from the ComfyUI page itself so the existing same-origin request check remains intact.
+The ComfyUI server must allow cross-origin requests from the Android app WebView origin. If connection fails with a browser CORS error, configure the ComfyUI launch options to allow the app origin (or use a same-origin reverse proxy). The app does not silently install server extensions.
 
-RunpodDirect must also be installed and active in the Pod. The Bridge does not replace or reimplement its downloader.
+Model availability checks use the standard `/models/{folder}` endpoint. Downloading model files is intentionally not presented as working yet: the standard ComfyUI API does not provide a generic URL-to-model-folder download endpoint. A Bridge or a separately installed downloader is not part of this direct-connection phase.
