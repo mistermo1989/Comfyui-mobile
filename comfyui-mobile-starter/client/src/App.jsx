@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
-  Activity, Box, Cloud, Home, Image, Layers3,
+  Activity, Box, Cloud, Home,
   Settings, Wifi, WifiOff, RefreshCw, Server,
   Play, Download, Clock, CheckCircle, AlertCircle, Workflow
 } from 'lucide-react';
@@ -244,13 +244,13 @@ export default function App() {
 
     if (!workflowOverride && !checkpoint) {
       setError('ไม่พบ Checkpoint กรุณาตรวจสอบโมเดลใน Pod');
-      setTab('Models');
+      setTab('Workflow');
       return;
     }
 
     if (!workflowOverride && !prompt.trim()) {
       setError('กรุณาใส่ Prompt ก่อนสร้างภาพ');
-      setTab('Generate');
+      setTab('Workflow');
       return;
     }
 
@@ -315,7 +315,7 @@ export default function App() {
         if (images.length) {
           setGallery(old => [...images, ...old]);
           setGenerationMessage('สร้างภาพสำเร็จแล้ว!');
-          setTab('Generate');
+          setTab('Workflow');
           return;
         }
       }
@@ -328,9 +328,7 @@ export default function App() {
 
   const nav = [
     ['Home', Home],
-    ['Generate', Image],
     ['Workflow', Workflow],
-    ['Models', Layers3],
     ['Queue', Activity],
     ['Settings', Settings]
   ];
@@ -420,11 +418,6 @@ export default function App() {
               </div>
             )}
 
-            <div className="section-heading"><h2>ทางลัด</h2></div>
-            <div className="quick-grid">
-              <button onClick={() => setTab('Generate')}><Image /> สร้างภาพ</button>
-              <button onClick={() => setTab('Models')}><Layers3 /> โมเดล</button>
-            </div>
           </section>
         )}
 
@@ -435,149 +428,6 @@ export default function App() {
             initialWorkflow={makeWorkflow()}
             onRun={generateImage}
           />
-        )}
-
-        {tab === 'Models' && (
-          <section>
-            <div className="section-heading">
-              <h1>โมเดล</h1>
-              <button className="small-btn" onClick={loadModels} disabled={!connected || modelsLoading}>
-                <RefreshCw size={14} /> Refresh
-              </button>
-            </div>
-
-            {!connected && <div className="panel">กรุณา Connect ComfyUI ก่อน</div>}
-
-            <div className="panel">
-              <b>Checkpoint Models</b>
-              <p className="hint">โมเดลหลักที่ติดตั้งอยู่ใน Pod</p>
-              {modelsLoading ? <p>กำลังโหลดโมเดล...</p> :
-                checkpoints.length ? checkpoints.map(name => (
-                  <div className="model-row" key={name}>
-                    <span>{name}</span>
-                    <button
-                      className={checkpoint === name ? 'primary' : 'small-btn'}
-                      onClick={() => setCheckpoint(name)}
-                    >
-                      {checkpoint === name ? 'Selected' : 'เลือก'}
-                    </button>
-                  </div>
-                )) : <p className="hint">ไม่พบ Checkpoint ใน Pod</p>
-              }
-            </div>
-
-            <div className="panel">
-              <b>LoRA Models</b>
-              <p className="hint">เลือก LoRA เพื่อใช้ร่วมกับ Checkpoint</p>
-              <select value={selectedLora} onChange={e => setSelectedLora(e.target.value)}>
-                <option value="">ไม่ใช้ LoRA</option>
-                {loras.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              {selectedLora && (
-                <label className="field">
-                  LoRA Strength: {loraStrength}
-                  <input
-                    type="range" min="0" max="2" step="0.05"
-                    value={loraStrength}
-                    onChange={e => setLoraStrength(e.target.value)}
-                  />
-                </label>
-              )}
-              {!loras.length && !modelsLoading && (
-                <p className="hint">ไม่พบ LoRA หรือยังไม่ได้ติดตั้ง</p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {tab === 'Generate' && (
-          <section>
-            <h1>สร้างภาพ</h1>
-
-            <div className="panel">
-              <label>Checkpoint</label>
-              <select value={checkpoint} onChange={e => setCheckpoint(e.target.value)}>
-                <option value="">เลือก Checkpoint</option>
-                {checkpoints.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              {!checkpoints.length && (
-                <p className="hint">ยังไม่มีรายการโมเดล กรุณาเข้า Models แล้วกด Refresh</p>
-              )}
-
-              <label>Prompt</label>
-              <textarea
-                rows="4"
-                value={prompt}
-                onChange={e => setPrompt(e.target.value)}
-                placeholder="Describe the image you want to create..."
-              />
-
-              <label>Negative Prompt</label>
-              <textarea
-                rows="3"
-                value={negativePrompt}
-                onChange={e => setNegativePrompt(e.target.value)}
-              />
-
-              <div className="form-grid">
-                <div>
-                  <label>Steps</label>
-                  <input type="number" min="1" max="100" value={steps}
-                    onChange={e => setSteps(e.target.value)} />
-                </div>
-                <div>
-                  <label>CFG</label>
-                  <input type="number" min="1" max="30" step="0.5" value={cfg}
-                    onChange={e => setCfg(e.target.value)} />
-                </div>
-                <div>
-                  <label>Width</label>
-                  <select value={width} onChange={e => setWidth(e.target.value)}>
-                    {[512, 640, 768, 896, 1024].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label>Height</label>
-                  <select value={height} onChange={e => setHeight(e.target.value)}>
-                    {[512, 640, 768, 896, 1024].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <label>Seed (-1 = Random)</label>
-              <input type="number" value={seed} onChange={e => setSeed(e.target.value)} />
-
-              <button
-                className="primary full generate-btn"
-                onClick={generateImage}
-                disabled={!connected || generating}
-              >
-                <Play size={18} />
-                {generating ? 'กำลังสร้างภาพ...' : 'Generate Image'}
-              </button>
-
-              {generationMessage && (
-                <p className="hint"><Clock size={14} /> {generationMessage}</p>
-              )}
-            </div>
-
-            <div className="section-heading">
-              <h2>Gallery</h2>
-              <span className="hint">{gallery.length} images</span>
-            </div>
-
-            <div className="gallery-grid">
-              {gallery.map((item, index) => (
-                <div className="gallery-item" key={`${item.promptId}-${index}`}>
-                  <img src={item.url} alt="Generated image" />
-                  <a href={item.url} target="_blank" rel="noreferrer">
-                    <Download size={16} /> เปิด / บันทึกภาพ
-                  </a>
-                </div>
-              ))}
-            </div>
-            {!gallery.length && <p className="hint">ภาพที่สร้างเสร็จจะแสดงที่นี่</p>}
-          </section>
         )}
 
         {tab === 'Queue' && (
@@ -638,7 +488,7 @@ export default function App() {
                 <li>สร้างและเปิด GPU Pod บน RunPod ด้วยตัวเอง</li>
                 <li>รอจน ComfyUI พร้อมใช้งาน แล้วคัดลอก HTTP URL ของพอร์ต 8188</li>
                 <li>วาง URL ด้านบนแล้วกดเชื่อมต่อ</li>
-                <li>กลับไปหน้า Generate เพื่อสร้างภาพ</li>
+                <li>กลับไปหน้า Workflow เพื่อเลือกเทมเพลตและส่งงาน</li>
               </ol>
             </div>
 
