@@ -195,7 +195,7 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
                 <input
                   value={typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}
                   onChange={e => updateNodeInput(nodeId, inputName, e.target.value, value)}
-                  placeholder="ค่า หรือ Link เช่น [\"1\", 0]"
+                  placeholder={'ค่า หรือ Link เช่น ["1", 0]'}
                 />
               </label>
             ))}
