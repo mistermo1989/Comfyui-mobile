@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   Activity, Box, Cloud, Home,
   Settings, Wifi, WifiOff, RefreshCw, Server,
@@ -41,16 +41,6 @@ function cleanUrl(value) {
   return value.trim().replace(/\/+$/, '');
 }
 
-function downloadLabel(state) {
-  if (!state) return 'Download to Pod';
-  if (state.status === 'queued') return 'อยู่ในคิวดาวน์โหลด';
-  if (state.status === 'downloading') return `กำลังดาวน์โหลด ${Math.round(state.progress || 0)}%`;
-  if (state.status === 'completed') return 'ดาวน์โหลดเสร็จแล้ว';
-  if (state.status === 'paused') return 'หยุดชั่วคราว';
-  if (state.status === 'error') return 'ลองดาวน์โหลดอีกครั้ง';
-  return 'Download to Pod';
-}
-
 export default function App() {
   const [tab, setTab] = useState('Home');
   const [url, setUrl] = useState(SAVED_URL);
@@ -62,12 +52,6 @@ export default function App() {
   const [selectedTemplateWorkflow, setSelectedTemplateWorkflow] = useState(null);
   const [templateCheck, setTemplateCheck] = useState(null);
   const [templateCheckLoading, setTemplateCheckLoading] = useState(false);
-  const [runpodDirectAvailable, setRunpodDirectAvailable] = useState(null);
-  const [bridgeReady, setBridgeReady] = useState(false);
-  const [bridgeMessage, setBridgeMessage] = useState('');
-  const [downloadStates, setDownloadStates] = useState({});
-  const bridgeFrameRef = useRef(null);
-  const bridgePendingRef = useRef(new Map());
 
   const [checkpoints, setCheckpoints] = useState([]);
   const [loras, setLoras] = useState([]);
@@ -90,84 +74,6 @@ export default function App() {
   const [generationMessage, setGenerationMessage] = useState('');
   const [queue, setQueue] = useState({ running: [], pending: [] });
   const [gallery, setGallery] = useState([]);
-
-  const bridgeRequest = useCallback((action, payload = {}, timeoutMs = 10000) => new Promise((resolve, reject) => {
-    const frame = bridgeFrameRef.current;
-    if (!frame?.contentWindow) {
-      reject(new Error('ยังไม่พบ ComfyUI Bridge frame'));
-      return;
-    }
-
-    let origin;
-    try {
-      origin = new URL(cleanUrl(url)).origin;
-    } catch {
-      reject(new Error('ComfyUI URL ไม่ถูกต้อง'));
-      return;
-    }
-
-    const requestId = `cmb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const timer = window.setTimeout(() => {
-      bridgePendingRef.current.delete(requestId);
-      reject(new Error('ComfyUI Bridge ไม่ตอบสนอง กรุณาตรวจสอบว่าได้ติดตั้ง Bridge และ Restart ComfyUI แล้ว'));
-    }, timeoutMs);
-
-    bridgePendingRef.current.set(requestId, { resolve, reject, timer });
-    frame.contentWindow.postMessage({
-      channel: 'comfyui-mobile-bridge',
-      requestId,
-      action,
-      ...payload
-    }, origin);
-  }), [url]);
-
-  useEffect(() => {
-    function handleBridgeMessage(event) {
-      const frame = bridgeFrameRef.current;
-      if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
-
-      let expectedOrigin;
-      try { expectedOrigin = new URL(cleanUrl(url)).origin; }
-      catch { return; }
-      if (event.origin !== expectedOrigin) return;
-
-      const message = event.data;
-      if (!message || message.channel !== 'comfyui-mobile-bridge' || !message.requestId) return;
-      const pending = bridgePendingRef.current.get(message.requestId);
-      if (!pending) return;
-
-      window.clearTimeout(pending.timer);
-      bridgePendingRef.current.delete(message.requestId);
-      if (message.ok) pending.resolve(message);
-      else pending.reject(new Error(message.error || 'ComfyUI Bridge error'));
-    }
-
-    window.addEventListener('message', handleBridgeMessage);
-    return () => window.removeEventListener('message', handleBridgeMessage);
-  }, [url]);
-
-  async function handleBridgeFrameLoad() {
-    setBridgeReady(false);
-    setBridgeMessage('กำลังตรวจสอบ Download Bridge…');
-    for (let attempt = 0; attempt < 4; attempt++) {
-      try {
-        await new Promise(resolve => window.setTimeout(resolve, 900));
-        const result = await bridgeRequest('ping', {}, 5000);
-        setBridgeReady(true);
-        setRunpodDirectAvailable(Boolean(result.runpodDirect));
-        setBridgeMessage(result.runpodDirect
-          ? 'Download Bridge พร้อมใช้งาน · RunpodDirect พร้อมดาวน์โหลด'
-          : 'Bridge เชื่อมต่อแล้ว แต่ไม่พบ RunpodDirect ใน Pod');
-        return;
-      } catch (e) {
-        if (attempt === 3) {
-          setBridgeReady(false);
-          setRunpodDirectAvailable(false);
-          setBridgeMessage('ยังไม่พบ Bridge ใน ComfyUI · ติดตั้ง ComfyUI Mobile Bridge แล้ว Restart ComfyUI');
-        }
-      }
-    }
-  }
 
   const api = useCallback(async (path, options = {}) => {
     if (!url) throw new Error('กรุณาตั้งค่า ComfyUI URL');
@@ -211,8 +117,6 @@ export default function App() {
       localStorage.setItem('comfyui_url', address);
       setUrl(address);
       setServerInfo(data);
-      setBridgeReady(false);
-      setBridgeMessage('กำลังเชื่อมต่อ Download Bridge…');
       setConnected(true);
     } catch (e) {
       setError(
@@ -227,8 +131,6 @@ export default function App() {
 
   function disconnect() {
     setConnected(false);
-    setBridgeReady(false);
-    setBridgeMessage('');
     setServerInfo(null);
     setCheckpoints([]);
     setLoras([]);
@@ -461,15 +363,23 @@ export default function App() {
 
   async function checkTemplateModels(template = selectedTemplateInfo) {
     if (!connected || !template) return;
-    if (!bridgeReady) {
-      setError('ยังไม่เชื่อมต่อ ComfyUI Mobile Bridge กรุณาติดตั้ง Bridge และ Restart ComfyUI');
-      return;
-    }
     setTemplateCheckLoading(true);
     setError('');
     try {
-      const result = await bridgeRequest('check-models', { models: template.models });
-      setTemplateCheck(result.models || []);
+      const folders = [...new Set(template.models.map(model => model.folder))];
+      const entries = await Promise.all(folders.map(async folder => {
+        const response = await api(`/models/${encodeURIComponent(folder)}`);
+        return [folder, await response.json()];
+      }));
+      const availableByFolder = Object.fromEntries(entries);
+      const results = template.models.map(model => {
+        const files = availableByFolder[model.folder] || [];
+        const available = Array.isArray(files) && files.some(name =>
+          String(name).split('/').pop().toLowerCase() === model.file.toLowerCase()
+        );
+        return { ...model, available };
+      });
+      setTemplateCheck(results);
     } catch (e) {
       setError('ตรวจสอบโมเดลไม่สำเร็จ: ' + e.message);
     } finally {
@@ -477,77 +387,6 @@ export default function App() {
     }
   }
 
-  async function downloadTemplateModels(models) {
-    if (!bridgeReady) {
-      setError('ยังไม่พบ ComfyUI Mobile Bridge กรุณาติดตั้งและ Restart ComfyUI ก่อน');
-      return;
-    }
-    if (!runpodDirectAvailable) {
-      setError('ไม่พบ ComfyUI-RunpodDirect ใน Pod กรุณาติดตั้งส่วนขยายนี้ก่อน');
-      return;
-    }
-
-    try {
-      const result = await bridgeRequest('start-download', {
-        models: models.map(model => ({
-          file: model.file,
-          folder: model.folder,
-          url: model.url
-        }))
-      });
-      const results = result.results || [];
-      const failed = results.filter(item => !item.success)
-        .map(item => `${item.file}: ${item.error || 'ไม่สามารถเริ่มดาวน์โหลด'}`);
-      setDownloadStates(previous => {
-        const next = { ...previous };
-        results.forEach(item => {
-          next[item.file] = {
-            status: item.success ? 'queued' : 'error',
-            download_id: item.download_id,
-            error: item.error,
-            progress: 0
-          };
-        });
-        return next;
-      });
-      if (failed.length) setError(failed.join(' · '));
-    } catch (e) {
-      setError('เริ่มดาวน์โหลดไม่สำเร็จ: ' + e.message);
-    }
-  }
-
-  const activeDownloads = Object.values(downloadStates).some(item =>
-    ['queued', 'downloading', 'paused'].includes(item.status)
-  );
-
-  useEffect(() => {
-    if (!connected || !bridgeReady || !activeDownloads) return undefined;
-    let polling = false;
-    const poll = async () => {
-      if (polling) return;
-      polling = true;
-      try {
-        const result = await bridgeRequest('status', {}, 8000);
-        const live = result.downloads || {};
-        setDownloadStates(previous => {
-          const next = { ...previous };
-          Object.entries(previous).forEach(([file, item]) => {
-            if (item.download_id && live[item.download_id]) {
-              next[file] = { ...item, ...live[item.download_id] };
-            }
-          });
-          return next;
-        });
-      } catch {
-        // A transient polling error should not interrupt the download itself.
-      } finally {
-        polling = false;
-      }
-    };
-    poll();
-    const timer = window.setInterval(poll, 1800);
-    return () => window.clearInterval(timer);
-  }, [connected, bridgeReady, activeDownloads, bridgeRequest]);
 
 
   const nav = [
@@ -656,13 +495,6 @@ export default function App() {
               <Workflow size={24} />
             </div>
             {!connected && <div className="panel">เชื่อมต่อ ComfyUI ก่อนตรวจสอบโมเดลและใช้งาน Template</div>}
-            {connected && (
-              <div className={`bridge-status ${bridgeReady && runpodDirectAvailable ? 'ready' : 'warning'}`}>
-                <b>{bridgeReady ? (runpodDirectAvailable ? 'Download Bridge พร้อมใช้งาน' : 'Bridge เชื่อมต่อแล้ว') : 'Download Bridge'}</b>
-                <span>{bridgeMessage || 'กำลังตรวจสอบสถานะ…'}</span>
-                {bridgeReady && !runpodDirectAvailable && <small>ต้องติดตั้ง ComfyUI-RunpodDirect เพิ่มเติมเพื่อดาวน์โหลดโมเดล</small>}
-              </div>
-            )}
             {TEMPLATE_CATALOG.map(item => (
               <div className="panel template-card" key={item.id}>
                 <div className="row">
@@ -682,18 +514,6 @@ export default function App() {
                         <b className={status ? (status.available ? 'model-present' : 'model-missing') : ''}>
                           {status ? (status.available ? 'พบใน Pod' : 'ไม่พบ') : 'ยังไม่ตรวจสอบ'}
                         </b>
-                        {status && !status.available && (
-                          <button
-                            className="small-btn"
-                            disabled={!bridgeReady || !runpodDirectAvailable || ['queued', 'downloading', 'completed'].includes(downloadStates[model.file]?.status)}
-                            onClick={() => downloadTemplateModels([model])}
-                          >
-                            <Download size={13} /> {downloadLabel(downloadStates[model.file])}
-                          </button>
-                        )}
-                        {downloadStates[model.file]?.status === 'error' && (
-                          <small className="model-download-error">{downloadStates[model.file].error}</small>
-                        )}
                       </div>
                     );
                   })}
@@ -709,23 +529,8 @@ export default function App() {
                     setTab('Workflow');
                   }}>ใช้ Template นี้</button>
                 </div>
-                {selectedTemplate === item.id && templateCheck && (
-                  <div className="template-download-footer">
-                    <p className="hint">
-                      {bridgeReady
-                        ? (runpodDirectAvailable ? 'Bridge พร้อมใช้งาน · ดาวน์โหลดตรงลงโฟลเดอร์โมเดลใน Pod' : 'ไม่พบ RunpodDirect ใน Pod กรุณาติดตั้งส่วนขยาย RunpodDirect')
-                        : (bridgeMessage || 'กำลังเชื่อมต่อ Bridge…')}
-                    </p>
-                    {templateCheck.some(model => !model.available) && (
-                      <button
-                        className="primary full"
-                        disabled={!bridgeReady || !runpodDirectAvailable}
-                        onClick={() => downloadTemplateModels(templateCheck.filter(model => !model.available))}
-                      >
-                        <Download size={14} /> Download missing models to Pod ({templateCheck.filter(model => !model.available).length})
-                      </button>
-                    )}
-                  </div>
+                {selectedTemplate === item.id && templateCheck?.some(model => !model.available) && (
+                  <p className="hint">โมเดลบางรายการยังไม่มีใน Pod ตอนนี้แอปตรวจสอบผ่าน ComfyUI API ได้โดยตรง ส่วนการดาวน์โหลดไฟล์โมเดลจะทำใน Model Manager รุ่นถัดไป โดยไม่ใช้ Bridge</p>
                 )}
               </div>
             ))}
@@ -800,7 +605,6 @@ export default function App() {
                 <li>รอจน ComfyUI พร้อมใช้งาน แล้วคัดลอก HTTP URL ของพอร์ต 8188</li>
                 <li>วาง URL ด้านบนแล้วกดเชื่อมต่อ</li>
                 <li>กลับไปหน้า Workflow เพื่อเลือกเทมเพลตและส่งงาน</li>
-                <li>ติดตั้ง ComfyUI Mobile Bridge จาก ComfyUI Manager → Install via Git URL โดยใช้ https://github.com/mistermo1989/Comfyui-mobile.git แล้ว Restart ComfyUI</li>
               </ol>
             </div>
 
@@ -816,22 +620,6 @@ export default function App() {
       </main>
 
       
-      {connected && url && (
-        <iframe
-          ref={bridgeFrameRef}
-          className="comfyui-bridge-frame"
-          src={`${cleanUrl(url)}/`}
-          title="ComfyUI Download Bridge"
-          aria-hidden="true"
-          tabIndex={-1}
-          onLoad={handleBridgeFrameLoad}
-          onError={() => {
-            setBridgeReady(false);
-            setBridgeMessage('เปิดหน้า ComfyUI สำหรับ Bridge ไม่สำเร็จ');
-          }}
-        />
-      )}
-
       <nav className="bottom-nav">
         {nav.map(([name, Icon]) => (
           <button
