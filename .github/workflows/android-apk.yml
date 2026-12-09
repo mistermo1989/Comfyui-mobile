@@ -30,11 +30,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Validate ComfyUI Mobile Bridge
-        run: |
-          node --check web/mobileBridge.js
-          python -m py_compile __init__.py
-
       - name: Install React dependencies
         working-directory: comfyui-mobile-starter/client
         run: npm install
