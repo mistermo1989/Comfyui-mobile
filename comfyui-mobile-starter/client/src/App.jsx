@@ -2,8 +2,9 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   Activity, Box, Cloud, Home, Image, Layers3,
   Settings, Wifi, WifiOff, RefreshCw, Server,
-  Play, Download, Clock, CheckCircle, AlertCircle
+  Play, Download, Clock, CheckCircle, AlertCircle, CloudCog
 } from 'lucide-react';
+import RunPodPanel from './components/RunPodPanel.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
 
@@ -329,6 +330,7 @@ export default function App() {
     ['Generate', Image],
     ['Models', Layers3],
     ['Queue', Activity],
+    ['RunPod', CloudCog],
     ['Settings', Settings]
   ];
 
@@ -594,6 +596,8 @@ export default function App() {
             </div>
           </section>
         )}
+
+        {tab === 'RunPod' && <RunPodPanel />}
 
         {tab === 'Settings' && (
           <section>
