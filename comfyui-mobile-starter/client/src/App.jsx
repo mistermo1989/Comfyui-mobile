@@ -1,14 +1,54 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
-  Activity, Box, Cloud, Home, Image, Layers3,
+  Activity, Box, Cloud, Home,
   Settings, Wifi, WifiOff, RefreshCw, Server,
-  Play, Download, Clock, CheckCircle, AlertCircle
+  Play, Download, Clock, CheckCircle, AlertCircle, Workflow
 } from 'lucide-react';
+import WorkflowEditor from './components/WorkflowEditor.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
 
+const TEMPLATE_CATALOG = [{
+  id: 'z-image-turbo',
+  name: 'Z-Image Turbo',
+  category: 'Text to Image',
+  description: 'Comfy-Org official workflow · 8 steps · BF16',
+  source: 'https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_z_image_turbo.json',
+  models: [
+    { node: 'UNETLoader', input: 'unet_name', file: 'z_image_turbo_bf16.safetensors', folder: 'diffusion_models', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors' },
+    { node: 'CLIPLoader', input: 'clip_name', file: 'qwen_3_4b.safetensors', folder: 'text_encoders', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors' },
+    { node: 'VAELoader', input: 'vae_name', file: 'ae.safetensors', folder: 'vae', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors' }
+  ]
+}];
+
+function makeTemplateWorkflow(templateId) {
+  if (templateId !== 'z-image-turbo') return {};
+  return {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'z_image_turbo_bf16.safetensors', weight_dtype: 'default' } },
+    '2': { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen_3_4b.safetensors', type: 'lumina2', device: 'default' } },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: 'ae.safetensors' } },
+    '4': { class_type: 'CLIPTextEncode', inputs: { text: 'A cinematic portrait, natural skin texture, detailed lighting', clip: ['2', 0] } },
+    '5': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+    '6': { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['1', 0], shift: 3 } },
+    '7': { class_type: 'EmptySD3LatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
+    '8': { class_type: 'KSampler', inputs: { seed: 0, steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1, model: ['6', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['7', 0] } },
+    '9': { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
+    '10': { class_type: 'SaveImage', inputs: { filename_prefix: 'z-image-turbo', images: ['9', 0] } }
+  };
+}
+
 function cleanUrl(value) {
   return value.trim().replace(/\/+$/, '');
+}
+
+function downloadLabel(state) {
+  if (!state) return 'Download to Pod';
+  if (state.status === 'queued') return 'อยู่ในคิวดาวน์โหลด';
+  if (state.status === 'downloading') return `กำลังดาวน์โหลด ${Math.round(state.progress || 0)}%`;
+  if (state.status === 'completed') return 'ดาวน์โหลดเสร็จแล้ว';
+  if (state.status === 'paused') return 'หยุดชั่วคราว';
+  if (state.status === 'error') return 'ลองดาวน์โหลดอีกครั้ง';
+  return 'Download to Pod';
 }
 
 export default function App() {
@@ -18,6 +58,16 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [serverInfo, setServerInfo] = useState(null);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [selectedTemplateWorkflow, setSelectedTemplateWorkflow] = useState(null);
+  const [templateCheck, setTemplateCheck] = useState(null);
+  const [templateCheckLoading, setTemplateCheckLoading] = useState(false);
+  const [runpodDirectAvailable, setRunpodDirectAvailable] = useState(null);
+  const [bridgeReady, setBridgeReady] = useState(false);
+  const [bridgeMessage, setBridgeMessage] = useState('');
+  const [downloadStates, setDownloadStates] = useState({});
+  const bridgeFrameRef = useRef(null);
+  const bridgePendingRef = useRef(new Map());
 
   const [checkpoints, setCheckpoints] = useState([]);
   const [loras, setLoras] = useState([]);
@@ -40,6 +90,84 @@ export default function App() {
   const [generationMessage, setGenerationMessage] = useState('');
   const [queue, setQueue] = useState({ running: [], pending: [] });
   const [gallery, setGallery] = useState([]);
+
+  const bridgeRequest = useCallback((action, payload = {}, timeoutMs = 10000) => new Promise((resolve, reject) => {
+    const frame = bridgeFrameRef.current;
+    if (!frame?.contentWindow) {
+      reject(new Error('ยังไม่พบ ComfyUI Bridge frame'));
+      return;
+    }
+
+    let origin;
+    try {
+      origin = new URL(cleanUrl(url)).origin;
+    } catch {
+      reject(new Error('ComfyUI URL ไม่ถูกต้อง'));
+      return;
+    }
+
+    const requestId = `cmb-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const timer = window.setTimeout(() => {
+      bridgePendingRef.current.delete(requestId);
+      reject(new Error('ComfyUI Bridge ไม่ตอบสนอง กรุณาตรวจสอบว่าได้ติดตั้ง Bridge และ Restart ComfyUI แล้ว'));
+    }, timeoutMs);
+
+    bridgePendingRef.current.set(requestId, { resolve, reject, timer });
+    frame.contentWindow.postMessage({
+      channel: 'comfyui-mobile-bridge',
+      requestId,
+      action,
+      ...payload
+    }, origin);
+  }), [url]);
+
+  useEffect(() => {
+    function handleBridgeMessage(event) {
+      const frame = bridgeFrameRef.current;
+      if (!frame?.contentWindow || event.source !== frame.contentWindow) return;
+
+      let expectedOrigin;
+      try { expectedOrigin = new URL(cleanUrl(url)).origin; }
+      catch { return; }
+      if (event.origin !== expectedOrigin) return;
+
+      const message = event.data;
+      if (!message || message.channel !== 'comfyui-mobile-bridge' || !message.requestId) return;
+      const pending = bridgePendingRef.current.get(message.requestId);
+      if (!pending) return;
+
+      window.clearTimeout(pending.timer);
+      bridgePendingRef.current.delete(message.requestId);
+      if (message.ok) pending.resolve(message);
+      else pending.reject(new Error(message.error || 'ComfyUI Bridge error'));
+    }
+
+    window.addEventListener('message', handleBridgeMessage);
+    return () => window.removeEventListener('message', handleBridgeMessage);
+  }, [url]);
+
+  async function handleBridgeFrameLoad() {
+    setBridgeReady(false);
+    setBridgeMessage('กำลังตรวจสอบ Download Bridge…');
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        await new Promise(resolve => window.setTimeout(resolve, 900));
+        const result = await bridgeRequest('ping', {}, 5000);
+        setBridgeReady(true);
+        setRunpodDirectAvailable(Boolean(result.runpodDirect));
+        setBridgeMessage(result.runpodDirect
+          ? 'Download Bridge พร้อมใช้งาน · RunpodDirect พร้อมดาวน์โหลด'
+          : 'Bridge เชื่อมต่อแล้ว แต่ไม่พบ RunpodDirect ใน Pod');
+        return;
+      } catch (e) {
+        if (attempt === 3) {
+          setBridgeReady(false);
+          setRunpodDirectAvailable(false);
+          setBridgeMessage('ยังไม่พบ Bridge ใน ComfyUI · ติดตั้ง ComfyUI Mobile Bridge แล้ว Restart ComfyUI');
+        }
+      }
+    }
+  }
 
   const api = useCallback(async (path, options = {}) => {
     if (!url) throw new Error('กรุณาตั้งค่า ComfyUI URL');
@@ -83,6 +211,8 @@ export default function App() {
       localStorage.setItem('comfyui_url', address);
       setUrl(address);
       setServerInfo(data);
+      setBridgeReady(false);
+      setBridgeMessage('กำลังเชื่อมต่อ Download Bridge…');
       setConnected(true);
     } catch (e) {
       setError(
@@ -97,6 +227,8 @@ export default function App() {
 
   function disconnect() {
     setConnected(false);
+    setBridgeReady(false);
+    setBridgeMessage('');
     setServerInfo(null);
     setCheckpoints([]);
     setLoras([]);
@@ -234,21 +366,22 @@ export default function App() {
     return workflow;
   }
 
-  async function generateImage() {
+  async function generateImage(workflowOverride = null) {
     if (!connected) {
       setError('กรุณา Connect ComfyUI ก่อน');
       setTab('Settings');
       return;
     }
 
-    if (!checkpoint) {
+    if (!workflowOverride && !checkpoint) {
       setError('ไม่พบ Checkpoint กรุณาตรวจสอบโมเดลใน Pod');
-      setTab('Models');
+      setTab('Workflow');
       return;
     }
 
-    if (!prompt.trim()) {
+    if (!workflowOverride && !prompt.trim()) {
       setError('กรุณาใส่ Prompt ก่อนสร้างภาพ');
+      setTab('Workflow');
       return;
     }
 
@@ -261,7 +394,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: makeWorkflow(),
+          prompt: workflowOverride || makeWorkflow(),
           client_id: 'comfyui-mobile'
         })
       });
@@ -313,7 +446,7 @@ export default function App() {
         if (images.length) {
           setGallery(old => [...images, ...old]);
           setGenerationMessage('สร้างภาพสำเร็จแล้ว!');
-          setTab('Generate');
+          setTab('Workflow');
           return;
         }
       }
@@ -324,10 +457,103 @@ export default function App() {
     throw new Error('หมดเวลารอภาพ กรุณาตรวจสอบ Queue ใน ComfyUI');
   }
 
+  const selectedTemplateInfo = TEMPLATE_CATALOG.find(item => item.id === selectedTemplate);
+
+  async function checkTemplateModels(template = selectedTemplateInfo) {
+    if (!connected || !template) return;
+    if (!bridgeReady) {
+      setError('ยังไม่เชื่อมต่อ ComfyUI Mobile Bridge กรุณาติดตั้ง Bridge และ Restart ComfyUI');
+      return;
+    }
+    setTemplateCheckLoading(true);
+    setError('');
+    try {
+      const result = await bridgeRequest('check-models', { models: template.models });
+      setTemplateCheck(result.models || []);
+    } catch (e) {
+      setError('ตรวจสอบโมเดลไม่สำเร็จ: ' + e.message);
+    } finally {
+      setTemplateCheckLoading(false);
+    }
+  }
+
+  async function downloadTemplateModels(models) {
+    if (!bridgeReady) {
+      setError('ยังไม่พบ ComfyUI Mobile Bridge กรุณาติดตั้งและ Restart ComfyUI ก่อน');
+      return;
+    }
+    if (!runpodDirectAvailable) {
+      setError('ไม่พบ ComfyUI-RunpodDirect ใน Pod กรุณาติดตั้งส่วนขยายนี้ก่อน');
+      return;
+    }
+
+    try {
+      const result = await bridgeRequest('start-download', {
+        models: models.map(model => ({
+          file: model.file,
+          folder: model.folder,
+          url: model.url
+        }))
+      });
+      const results = result.results || [];
+      const failed = results.filter(item => !item.success)
+        .map(item => `${item.file}: ${item.error || 'ไม่สามารถเริ่มดาวน์โหลด'}`);
+      setDownloadStates(previous => {
+        const next = { ...previous };
+        results.forEach(item => {
+          next[item.file] = {
+            status: item.success ? 'queued' : 'error',
+            download_id: item.download_id,
+            error: item.error,
+            progress: 0
+          };
+        });
+        return next;
+      });
+      if (failed.length) setError(failed.join(' · '));
+    } catch (e) {
+      setError('เริ่มดาวน์โหลดไม่สำเร็จ: ' + e.message);
+    }
+  }
+
+  const activeDownloads = Object.values(downloadStates).some(item =>
+    ['queued', 'downloading', 'paused'].includes(item.status)
+  );
+
+  useEffect(() => {
+    if (!connected || !bridgeReady || !activeDownloads) return undefined;
+    let polling = false;
+    const poll = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const result = await bridgeRequest('status', {}, 8000);
+        const live = result.downloads || {};
+        setDownloadStates(previous => {
+          const next = { ...previous };
+          Object.entries(previous).forEach(([file, item]) => {
+            if (item.download_id && live[item.download_id]) {
+              next[file] = { ...item, ...live[item.download_id] };
+            }
+          });
+          return next;
+        });
+      } catch {
+        // A transient polling error should not interrupt the download itself.
+      } finally {
+        polling = false;
+      }
+    };
+    poll();
+    const timer = window.setInterval(poll, 1800);
+    return () => window.clearInterval(timer);
+  }, [connected, bridgeReady, activeDownloads, bridgeRequest]);
+
+
   const nav = [
     ['Home', Home],
-    ['Generate', Image],
-    ['Models', Layers3],
+    ['Templates', Workflow],
+    ['Workflow', Workflow],
     ['Queue', Activity],
     ['Settings', Settings]
   ];
@@ -417,161 +643,108 @@ export default function App() {
               </div>
             )}
 
-            <div className="section-heading"><h2>ทางลัด</h2></div>
-            <div className="quick-grid">
-              <button onClick={() => setTab('Generate')}><Image /> สร้างภาพ</button>
-              <button onClick={() => setTab('Models')}><Layers3 /> โมเดล</button>
-            </div>
           </section>
         )}
 
-        {tab === 'Models' && (
-          <section>
+        {tab === 'Templates' && (
+          <section className="templates-page">
             <div className="section-heading">
-              <h1>Models</h1>
-              <button className="small-btn" onClick={loadModels} disabled={!connected || modelsLoading}>
-                <RefreshCw size={14} /> Refresh
-              </button>
-            </div>
-
-            {!connected && <div className="panel">กรุณา Connect ComfyUI ก่อน</div>}
-
-            <div className="panel">
-              <b>Checkpoint Models</b>
-              <p className="hint">โมเดลหลักที่ติดตั้งอยู่ใน Pod</p>
-              {modelsLoading ? <p>กำลังโหลดโมเดล...</p> :
-                checkpoints.length ? checkpoints.map(name => (
-                  <div className="model-row" key={name}>
-                    <span>{name}</span>
-                    <button
-                      className={checkpoint === name ? 'primary' : 'small-btn'}
-                      onClick={() => setCheckpoint(name)}
-                    >
-                      {checkpoint === name ? 'Selected' : 'เลือก'}
-                    </button>
-                  </div>
-                )) : <p className="hint">ไม่พบ Checkpoint ใน Pod</p>
-              }
-            </div>
-
-            <div className="panel">
-              <b>LoRA Models</b>
-              <p className="hint">เลือก LoRA เพื่อใช้ร่วมกับ Checkpoint</p>
-              <select value={selectedLora} onChange={e => setSelectedLora(e.target.value)}>
-                <option value="">ไม่ใช้ LoRA</option>
-                {loras.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              {selectedLora && (
-                <label className="field">
-                  LoRA Strength: {loraStrength}
-                  <input
-                    type="range" min="0" max="2" step="0.05"
-                    value={loraStrength}
-                    onChange={e => setLoraStrength(e.target.value)}
-                  />
-                </label>
-              )}
-              {!loras.length && !modelsLoading && (
-                <p className="hint">ไม่พบ LoRA หรือยังไม่ได้ติดตั้ง</p>
-              )}
-            </div>
-          </section>
-        )}
-
-        {tab === 'Generate' && (
-          <section>
-            <h1>Generate Image</h1>
-
-            <div className="panel">
-              <label>Checkpoint</label>
-              <select value={checkpoint} onChange={e => setCheckpoint(e.target.value)}>
-                <option value="">เลือก Checkpoint</option>
-                {checkpoints.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              {!checkpoints.length && (
-                <p className="hint">ยังไม่มีรายการโมเดล กรุณาเข้า Models แล้วกด Refresh</p>
-              )}
-
-              <label>Prompt</label>
-              <textarea
-                rows="4"
-                value={prompt}
-                onChange={e => setPrompt(e.target.value)}
-                placeholder="Describe the image you want to create..."
-              />
-
-              <label>Negative Prompt</label>
-              <textarea
-                rows="3"
-                value={negativePrompt}
-                onChange={e => setNegativePrompt(e.target.value)}
-              />
-
-              <div className="form-grid">
-                <div>
-                  <label>Steps</label>
-                  <input type="number" min="1" max="100" value={steps}
-                    onChange={e => setSteps(e.target.value)} />
-                </div>
-                <div>
-                  <label>CFG</label>
-                  <input type="number" min="1" max="30" step="0.5" value={cfg}
-                    onChange={e => setCfg(e.target.value)} />
-                </div>
-                <div>
-                  <label>Width</label>
-                  <select value={width} onChange={e => setWidth(e.target.value)}>
-                    {[512, 640, 768, 896, 1024].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label>Height</label>
-                  <select value={height} onChange={e => setHeight(e.target.value)}>
-                    {[512, 640, 768, 896, 1024].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
+              <div>
+                <h1>Workflow Templates</h1>
+                <p className="hint">เลือก Workflow ก่อนเข้าไปแก้ไขใน Workflow Editor</p>
               </div>
-
-              <label>Seed (-1 = Random)</label>
-              <input type="number" value={seed} onChange={e => setSeed(e.target.value)} />
-
-              <button
-                className="primary full generate-btn"
-                onClick={generateImage}
-                disabled={!connected || generating}
-              >
-                <Play size={18} />
-                {generating ? 'กำลังสร้างภาพ...' : 'Generate Image'}
-              </button>
-
-              {generationMessage && (
-                <p className="hint"><Clock size={14} /> {generationMessage}</p>
-              )}
+              <Workflow size={24} />
             </div>
-
-            <div className="section-heading">
-              <h2>Gallery</h2>
-              <span className="hint">{gallery.length} images</span>
-            </div>
-
-            <div className="gallery-grid">
-              {gallery.map((item, index) => (
-                <div className="gallery-item" key={`${item.promptId}-${index}`}>
-                  <img src={item.url} alt="Generated image" />
-                  <a href={item.url} target="_blank" rel="noreferrer">
-                    <Download size={16} /> เปิด / บันทึกภาพ
-                  </a>
+            {!connected && <div className="panel">เชื่อมต่อ ComfyUI ก่อนตรวจสอบโมเดลและใช้งาน Template</div>}
+            {connected && (
+              <div className={`bridge-status ${bridgeReady && runpodDirectAvailable ? 'ready' : 'warning'}`}>
+                <b>{bridgeReady ? (runpodDirectAvailable ? 'Download Bridge พร้อมใช้งาน' : 'Bridge เชื่อมต่อแล้ว') : 'Download Bridge'}</b>
+                <span>{bridgeMessage || 'กำลังตรวจสอบสถานะ…'}</span>
+                {bridgeReady && !runpodDirectAvailable && <small>ต้องติดตั้ง ComfyUI-RunpodDirect เพิ่มเติมเพื่อดาวน์โหลดโมเดล</small>}
+              </div>
+            )}
+            {TEMPLATE_CATALOG.map(item => (
+              <div className="panel template-card" key={item.id}>
+                <div className="row">
+                  <div>
+                    <b>{item.name}</b>
+                    <p className="hint">{item.category} · {item.description}</p>
+                  </div>
+                  <span className="hint">Official</span>
                 </div>
-              ))}
-            </div>
-            {!gallery.length && <p className="hint">ภาพที่สร้างเสร็จจะแสดงที่นี่</p>}
+                <p className="hint">โมเดลที่ต้องใช้</p>
+                <div className="template-model-list">
+                  {item.models.map(model => {
+                    const status = selectedTemplate === item.id ? templateCheck?.find(entry => entry.file === model.file) : null;
+                    return (
+                      <div className="template-model-row" key={model.file}>
+                        <span>{model.file}<small>models/{model.folder}</small></span>
+                        <b className={status ? (status.available ? 'model-present' : 'model-missing') : ''}>
+                          {status ? (status.available ? 'พบใน Pod' : 'ไม่พบ') : 'ยังไม่ตรวจสอบ'}
+                        </b>
+                        {status && !status.available && (
+                          <button
+                            className="small-btn"
+                            disabled={!bridgeReady || !runpodDirectAvailable || ['queued', 'downloading', 'completed'].includes(downloadStates[model.file]?.status)}
+                            onClick={() => downloadTemplateModels([model])}
+                          >
+                            <Download size={13} /> {downloadLabel(downloadStates[model.file])}
+                          </button>
+                        )}
+                        {downloadStates[model.file]?.status === 'error' && (
+                          <small className="model-download-error">{downloadStates[model.file].error}</small>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="workflow-add-row">
+                  <button className="small-btn" onClick={() => { setSelectedTemplate(item.id); setTemplateCheck(null); checkTemplateModels(item); }} disabled={!connected || templateCheckLoading}>
+                    <RefreshCw size={13} /> {templateCheckLoading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบโมเดล'}
+                  </button>
+                  <a className="small-btn" href={item.source} target="_blank" rel="noreferrer">ต้นฉบับ</a>
+                  <button className="primary" onClick={() => {
+                    setSelectedTemplate(item.id);
+                    setSelectedTemplateWorkflow(makeTemplateWorkflow(item.id));
+                    setTab('Workflow');
+                  }}>ใช้ Template นี้</button>
+                </div>
+                {selectedTemplate === item.id && templateCheck && (
+                  <div className="template-download-footer">
+                    <p className="hint">
+                      {bridgeReady
+                        ? (runpodDirectAvailable ? 'Bridge พร้อมใช้งาน · ดาวน์โหลดตรงลงโฟลเดอร์โมเดลใน Pod' : 'ไม่พบ RunpodDirect ใน Pod กรุณาติดตั้งส่วนขยาย RunpodDirect')
+                        : (bridgeMessage || 'กำลังเชื่อมต่อ Bridge…')}
+                    </p>
+                    {templateCheck.some(model => !model.available) && (
+                      <button
+                        className="primary full"
+                        disabled={!bridgeReady || !runpodDirectAvailable}
+                        onClick={() => downloadTemplateModels(templateCheck.filter(model => !model.available))}
+                      >
+                        <Download size={14} /> Download missing models to Pod ({templateCheck.filter(model => !model.available).length})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
           </section>
+        )}
+
+        {tab === 'Workflow' && (
+          <WorkflowEditor
+            connected={connected}
+            api={api}
+            initialWorkflow={selectedTemplateWorkflow || makeWorkflow()}
+            onRun={generateImage}
+          />
         )}
 
         {tab === 'Queue' && (
           <section>
             <div className="section-heading">
-              <h1>Queue</h1>
+              <h1>คิวงาน</h1>
               <button className="small-btn" onClick={loadQueue}>
                 <RefreshCw size={14} /> Refresh
               </button>
@@ -597,8 +770,10 @@ export default function App() {
 
         {tab === 'Settings' && (
           <section>
-            <h1>Settings</h1>
+            <h1>การตั้งค่า</h1>
             <div className="panel">
+              <b>เชื่อมต่อ ComfyUI</b>
+              <p className="hint">เปิด Pod บน RunPod ให้ ComfyUI ทำงานก่อน จากนั้นวาง URL ของพอร์ต 8188 ที่นี่</p>
               <label>ComfyUI URL</label>
               <input
                 type="url"
@@ -606,13 +781,27 @@ export default function App() {
                 onChange={e => setUrl(e.target.value)}
                 placeholder="https://YOUR-POD-ID-8188.proxy.runpod.net"
               />
-              <button className="primary full" onClick={() => connect()} disabled={loading}>
-                {loading ? 'กำลังเชื่อมต่อ…' : 'Connect ComfyUI'}
-              </button>
+              <div className="connection-actions">
+                <button className="primary full" onClick={() => connect()} disabled={loading}>
+                  {loading ? 'กำลังตรวจสอบ…' : 'เชื่อมต่อ / ตรวจสอบ'}
+                </button>
+                {connected && <button className="small-btn full" onClick={disconnect}>ตัดการเชื่อมต่อ</button>}
+              </div>
               <p className="hint">
-                ใช้ URL ของ RunPod พอร์ต 8188 ไม่ต้องใส่ RunPod API Key
+                ใช้ URL HTTPS ของ RunPod พอร์ต 8188 ไม่ต้องใช้ RunPod API Key และไม่ต้องมี Backend Hosting
               </p>
               {connected && <p className="hint"><CheckCircle size={14} /> เชื่อมต่อสำเร็จ</p>}
+            </div>
+
+            <div className="panel">
+              <b>วิธีใช้งาน</b>
+              <ol className="setup-steps">
+                <li>สร้างและเปิด GPU Pod บน RunPod ด้วยตัวเอง</li>
+                <li>รอจน ComfyUI พร้อมใช้งาน แล้วคัดลอก HTTP URL ของพอร์ต 8188</li>
+                <li>วาง URL ด้านบนแล้วกดเชื่อมต่อ</li>
+                <li>กลับไปหน้า Workflow เพื่อเลือกเทมเพลตและส่งงาน</li>
+                <li>ติดตั้ง ComfyUI Mobile Bridge จาก ComfyUI Manager → Install via Git URL โดยใช้ https://github.com/mistermo1989/Comfyui-mobile.git แล้ว Restart ComfyUI</li>
+              </ol>
             </div>
 
             <div className="panel">
@@ -627,6 +816,22 @@ export default function App() {
       </main>
 
       
+      {connected && url && (
+        <iframe
+          ref={bridgeFrameRef}
+          className="comfyui-bridge-frame"
+          src={`${cleanUrl(url)}/`}
+          title="ComfyUI Download Bridge"
+          aria-hidden="true"
+          tabIndex={-1}
+          onLoad={handleBridgeFrameLoad}
+          onError={() => {
+            setBridgeReady(false);
+            setBridgeMessage('เปิดหน้า ComfyUI สำหรับ Bridge ไม่สำเร็จ');
+          }}
+        />
+      )}
+
       <nav className="bottom-nav">
         {nav.map(([name, Icon]) => (
           <button

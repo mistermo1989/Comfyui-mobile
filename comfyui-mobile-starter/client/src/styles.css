@@ -305,3 +305,217 @@ main { padding: 18px; }
   .stat { padding: 10px; }
   .stat b { font-size: 15px; }
 }
+
+
+/* RunPod Manager */
+.runpod-page h1 { font-size: 22px; }
+.runpod-title { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.runpod-title svg { color: #a49cff; }
+.runpod-policy { display: flex; align-items: center; gap: 7px; color: #9be6c5; font-size: 11px; line-height: 1.5; margin: 10px 0; }
+.runpod-page select {
+  width: 100%;
+  padding: 12px;
+  margin: 0 0 12px;
+  border: 1px solid #34415e;
+  border-radius: 10px;
+  background: #0b1322;
+  color: #eef2ff;
+}
+.runpod-page .small-btn.full { justify-content: center; margin: 0 0 12px; }
+.runpod-or { text-align: center; color: #71809d; font-size: 11px; margin: -2px 0 10px; }
+.pod-actions { display: flex; gap: 8px; margin-top: 14px; }
+.pod-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.runpod-footnote { margin-top: 14px; }
+
+
+.readiness-ready {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #23634e;
+  border-radius: 10px;
+  background: #12352e;
+  color: #a8f0d0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.readiness-ready a { color: #b7d9ff; font-size: 11px; }
+.readiness-ready small { color: #b6c8c2; font-size: 10px; line-height: 1.5; }
+
+
+/* Mobile-first usability pass */
+.panel select, .panel textarea, .panel input[type="number"], .panel input[type="url"] {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 13px;
+  margin: 0 0 14px;
+  border: 1px solid #34415e;
+  border-radius: 11px;
+  background: #0b1322;
+  color: #eef2ff;
+  font: inherit;
+  font-size: 14px;
+}
+.panel textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
+.panel select:focus, .panel textarea:focus, .panel input:focus {
+  outline: none;
+  border-color: #8178ff;
+  box-shadow: 0 0 0 3px #8178ff22;
+}
+.panel label { margin: 12px 0 7px; color: #cbd5ef; font-weight: 600; }
+.panel > b { display: block; margin-bottom: 7px; }
+.panel .hint { margin: 5px 0 12px; }
+.connection-actions { display: grid; gap: 9px; }
+.setup-steps { padding-left: 22px; margin: 12px 0 2px; color: #b8c5dd; font-size: 13px; line-height: 1.8; }
+.bottom-nav { justify-content: space-evenly; }
+.bottom-nav button { flex: 1; min-width: 0; }
+.bottom-nav button.active { position: relative; }
+.bottom-nav button.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 28px;
+  height: 2px;
+  border-radius: 0 0 3px 3px;
+  background: #9c94ff;
+}
+.generate-btn { min-height: 50px; font-size: 14px; }
+.model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #25334e; }
+.model-row span { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 380px) {
+  .bottom-nav small { font-size: 9px; }
+  .bottom-nav button { gap: 4px; }
+  .panel { padding: 12px; }
+}
+
+/* Workflow editor */
+.workflow-page h1 { font-size: 22px; margin: 0; }
+.workflow-page .section-heading { align-items: flex-start; }
+.workflow-page .section-heading > svg { color: #a49cff; flex: 0 0 auto; }
+.workflow-search { display: flex; align-items: center; gap: 9px; padding: 0 12px; margin: 10px 0; border: 1px solid #34415e; border-radius: 10px; background: #0b1322; color: #8f9db8; }
+.workflow-search input { flex: 1; min-width: 0; margin: 0; padding: 12px 0; border: 0; background: transparent; color: #eef2ff; outline: none; }
+.workflow-search input:focus { box-shadow: none; }
+.file-import { display: inline-flex !important; align-items: center; gap: 6px; border: 1px solid #34425e; border-radius: 9px; background: #151f33; padding: 7px 10px !important; margin: 0 !important; color: #cbd5ef !important; font-size: 11px !important; cursor: pointer; }
+.file-import input { display: none; }
+.workflow-json { width: 100%; min-height: 48vh; padding: 12px; border: 1px solid #34415e; border-radius: 10px; background: #080f1d; color: #d6def3; font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; tab-size: 2; }
+.workflow-json:focus { outline: none; border-color: #8178ff; box-shadow: 0 0 0 3px #8178ff22; }
+.workflow-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.workflow-error, .workflow-message { padding: 10px; border-radius: 9px; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.workflow-error { color: #ffb3c1; background: #3a1d2a; border: 1px solid #71364b; }
+.workflow-message { color: #a8f0d0; background: #12352e; border: 1px solid #23634e; }
+.workflow-run { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.workflow-note { margin: 10px 2px 18px; }
+.bottom-nav button { padding-inline: 2px; }
+@media (max-width: 380px) {
+  .bottom-nav small { font-size: 8px; }
+  .bottom-nav button svg { width: 17px; height: 17px; }
+}
+
+.workflow-node-card { margin: 10px 0; padding: 12px; border: 1px solid #2b3a56; border-radius: 11px; background: #0c1525; }
+.workflow-node-card > .row { margin-bottom: 8px; }
+.workflow-node-card b { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.workflow-input { display: block; margin: 9px 0 !important; }
+.workflow-input span { display: block; margin-bottom: 5px; color: #9eacc8; font-size: 10px; font-weight: 500; }
+.workflow-input input { width: 100%; min-height: 38px; padding: 8px 10px; margin: 0 !important; border: 1px solid #34415e; border-radius: 8px; background: #080f1d; color: #eef2ff; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.workflow-advanced { margin-top: 14px; border-top: 1px solid #2b3a56; padding-top: 12px; }
+.workflow-advanced summary { color: #a9b7d1; font-size: 11px; cursor: pointer; }
+.workflow-advanced .workflow-json { margin-top: 10px; }
+
+/* Visual workflow canvas */
+.workflow-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 10px 0; }
+.workflow-toolbar .small-btn { min-height: 36px; padding: 7px 9px; }
+.workflow-zoom { margin-left: auto; color: #aab7d1; font-size: 10px; font-variant-numeric: tabular-nums; }
+.workflow-library { margin-top: 10px; }
+.workflow-add-row { display: flex; align-items: center; gap: 8px; }
+.workflow-add-row select { flex: 1; min-width: 0; min-height: 42px; padding: 9px; border: 1px solid #34415e; border-radius: 9px; background: #0b1322; color: #eef2ff; font-size: 12px; }
+.workflow-canvas-shell { margin: 12px 0; border: 1px solid #2b3a56; border-radius: 13px; overflow: hidden; background: #080f1d; }
+.workflow-canvas-hint { display: flex; align-items: center; gap: 6px; padding: 9px 11px; color: #a9b7d1; background: #111b2d; border-bottom: 1px solid #2b3a56; font-size: 10px; line-height: 1.45; }
+.workflow-canvas-scroll { width: 100%; height: min(66vh, 620px); min-height: 400px; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; background-color: #080f1d; background-image: radial-gradient(#293653 1px, transparent 1px); background-size: 22px 22px; }
+.workflow-canvas { position: relative; }
+.workflow-canvas-world { position: absolute; top: 0; left: 0; transform-origin: top left; background-image: radial-gradient(#293653 1px, transparent 1px); background-size: 22px 22px; }
+.workflow-wires { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 1; }
+.workflow-wire { fill: none; stroke: #8f86ff; stroke-width: 2.5; filter: drop-shadow(0 0 3px #8278ff66); }
+.workflow-canvas-node { position: absolute; z-index: 2; border: 1px solid #394b70; border-radius: 11px; overflow: visible; background: #111b2d; box-shadow: 0 8px 24px #0008; color: #e8edff; }
+.workflow-canvas-node.selected { border-color: #9b92ff; box-shadow: 0 0 0 2px #8278ff44, 0 10px 26px #0009; }
+.workflow-node-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 8px 10px; border-radius: 10px 10px 0 0; background: linear-gradient(110deg, #33366e, #222d4c); color: #f0efff; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; }
+.workflow-node-header:active { cursor: grabbing; }
+.workflow-node-header button { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: #ffffff12; color: #d4d9f0; }
+.workflow-node-body { padding: 7px 9px 10px; }
+.workflow-node-id { margin-bottom: 7px; color: #7789aa; font-size: 9px; }
+.workflow-canvas-input { position: relative; display: flex; align-items: center; gap: 7px; min-height: 47px; margin: 4px 0; padding-left: 2px; }
+.workflow-canvas-input label { display: block; flex: 1; min-width: 0; margin: 0; }
+.workflow-canvas-input label span { display: block; margin-bottom: 4px; color: #b7c3dc; font-size: 9px; overflow-wrap: anywhere; }
+.workflow-canvas-input input { width: 100%; min-width: 0; height: 28px; margin: 0; padding: 5px 7px; border: 1px solid #34415e; border-radius: 6px; background: #080f1d; color: #edf1ff; font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.workflow-canvas-input small { display: block; color: #a8a0ff; font-size: 9px; }
+.workflow-socket { flex: 0 0 auto; width: 13px; height: 13px; padding: 0; border: 2px solid #0a1220; border-radius: 50%; background: #7f8eaf; box-shadow: 0 0 0 1px #7184aa; }
+.workflow-socket.input-socket { margin-left: -15px; z-index: 2; }
+.workflow-socket.input-socket.linked { background: #9a90ff; box-shadow: 0 0 0 1px #a59cff; }
+.workflow-socket.input-socket.connect-target { background: #4bd5a0; box-shadow: 0 0 0 3px #4bd5a033; }
+.workflow-socket.output-socket { background: #f0b45e; box-shadow: 0 0 0 1px #f0b45e; }
+.workflow-socket.output-socket.armed { background: #5be0ae; box-shadow: 0 0 0 4px #5be0ae44; }
+.workflow-node-output { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 29px; margin-top: 7px; padding-top: 7px; border-top: 1px solid #2a3955; color: #aab7d1; font-size: 9px; }
+.workflow-link-status { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 9px 11px; background: #18352f; color: #b4f1d8; font-size: 10px; }
+.workflow-link-status button { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 5px 8px; border: 1px solid #38725f; border-radius: 7px; background: #102720; color: #c7f6e2; font-size: 10px; }
+.workflow-canvas-empty { position: absolute; top: 30px; left: 30px; padding: 14px; border: 1px solid #71364b; border-radius: 10px; background: #3a1d2a; color: #ffb3c1; font-size: 12px; }
+.workflow-advanced { margin-top: 12px; }
+@media (max-width: 380px) {
+  .workflow-canvas-scroll { height: 58vh; min-height: 360px; }
+  .workflow-toolbar { gap: 5px; }
+  .workflow-toolbar .small-btn { padding: 6px 7px; font-size: 10px; }
+}
+
+
+/* ComfyUI same-origin Download Bridge */
+.comfyui-bridge-frame {
+  position: fixed;
+  left: -2px;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.bridge-status {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #705c2f;
+  border-radius: 11px;
+  background: #302817;
+  color: #f3d99a;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bridge-status.ready {
+  border-color: #23634e;
+  background: #12352e;
+  color: #a8f0d0;
+}
+.bridge-status span, .bridge-status small { color: #aab7d1; }
+.bridge-status.ready span { color: #b4f1d8; }
+.template-model-list { display: grid; gap: 8px; margin: 8px 0 12px; }
+.template-model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #263650;
+  border-radius: 9px;
+  background: #0b1423;
+  font-size: 11px;
+}
+.template-model-row > span { min-width: 0; overflow-wrap: anywhere; color: #dce4f8; }
+.template-model-row > span small { display: block; margin-top: 4px; color: #8493b0; font-size: 9px; }
+.template-model-row > b { color: #9aa8c4; font-size: 10px; white-space: nowrap; }
+.template-model-row > b.model-present { color: #8fe0b9; }
+.template-model-row > b.model-missing { color: #ffc17a; }
+.template-model-row button { grid-column: 1 / -1; justify-content: center; min-height: 36px; }
+.model-download-error { grid-column: 1 / -1; color: #ff9cad; font-size: 10px; overflow-wrap: anywhere; }
+.template-download-footer { display: grid; gap: 8px; margin-top: 12px; }
+.template-download-footer .hint { margin: 0; }

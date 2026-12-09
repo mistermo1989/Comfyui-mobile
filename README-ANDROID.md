@@ -43,3 +43,18 @@ Do not put the RunPod API key in the Android app. The app's App API Secret is on
 ## Important data-loss warning
 
 Terminating a Pod permanently removes its Pod and files on its ephemeral disk. Models, LoRAs, custom nodes, and unexported outputs must be downloaded again or will be lost. Export images before terminating.
+
+
+## ComfyUI Mobile Download Bridge (RunpodDirect)
+
+The Android app can start model downloads using the existing ComfyUI-RunpodDirect downloader. Install this small frontend extension once in the ComfyUI Pod:
+
+1. Open ComfyUI Manager in the Pod.
+2. Choose **Install via Git URL** (or the equivalent custom-node Git install option).
+3. Paste `https://github.com/mistermo1989/Comfyui-mobile.git`.
+4. Install, then restart ComfyUI / the Pod.
+5. Reconnect ComfyUI Mobile. In **Templates**, check models; missing Hugging Face models will have a working **Download to Pod** action.
+
+The extension is frontend-only. It does not run a separate server, request a RunPod API key, create a network volume, or add a hosted backend. It accepts messages only from the Android app asset origin and local Vite development origins, then calls RunpodDirect from the ComfyUI page itself so the existing same-origin request check remains intact.
+
+RunpodDirect must also be installed and active in the Pod. The Bridge does not replace or reimplement its downloader.

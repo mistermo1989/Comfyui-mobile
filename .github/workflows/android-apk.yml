@@ -2,9 +2,13 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
+      - feature/runpod-provisioning
     paths:
       - 'comfyui-mobile-starter/client/**'
       - 'android/**'
@@ -25,6 +29,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+
+      - name: Validate ComfyUI Mobile Bridge
+        run: |
+          node --check web/mobileBridge.js
+          python -m py_compile __init__.py
 
       - name: Install React dependencies
         working-directory: comfyui-mobile-starter/client
