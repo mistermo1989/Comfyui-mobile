@@ -43,3 +43,11 @@ Do not put the RunPod API key in the Android app. The app's App API Secret is on
 ## Important data-loss warning
 
 Terminating a Pod permanently removes its Pod and files on its ephemeral disk. Models, LoRAs, custom nodes, and unexported outputs must be downloaded again or will be lost. Export images before terminating.
+
+
+## ComfyUI Mobile Bridge
+
+Install this repository from the default `main` branch through ComfyUI Manager → Install via Git URL:
+`https://github.com/mistermo1989/Comfyui-mobile.git`
+
+After installation, restart ComfyUI. The package registers `WEB_DIRECTORY = "./web"` and loads `web/mobileBridge.js` in the ComfyUI page. The Android app communicates with that page through a same-origin iframe bridge. ComfyUI-RunpodDirect must be installed separately for model downloads.
