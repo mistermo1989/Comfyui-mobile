@@ -2,9 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   Activity, Box, Cloud, Home, Image, Layers3,
   Settings, Wifi, WifiOff, RefreshCw, Server,
-  Play, Download, Clock, CheckCircle, AlertCircle, CloudCog
+  Play, Download, Clock, CheckCircle, AlertCircle
 } from 'lucide-react';
-import RunPodPanel from './components/RunPodPanel.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
 
@@ -330,7 +329,6 @@ export default function App() {
     ['Generate', Image],
     ['Models', Layers3],
     ['Queue', Activity],
-    ['RunPod', CloudCog],
     ['Settings', Settings]
   ];
 
@@ -430,7 +428,7 @@ export default function App() {
         {tab === 'Models' && (
           <section>
             <div className="section-heading">
-              <h1>Models</h1>
+              <h1>โมเดล</h1>
               <button className="small-btn" onClick={loadModels} disabled={!connected || modelsLoading}>
                 <RefreshCw size={14} /> Refresh
               </button>
@@ -482,7 +480,7 @@ export default function App() {
 
         {tab === 'Generate' && (
           <section>
-            <h1>Generate Image</h1>
+            <h1>สร้างภาพ</h1>
 
             <div className="panel">
               <label>Checkpoint</label>
@@ -573,7 +571,7 @@ export default function App() {
         {tab === 'Queue' && (
           <section>
             <div className="section-heading">
-              <h1>Queue</h1>
+              <h1>คิวงาน</h1>
               <button className="small-btn" onClick={loadQueue}>
                 <RefreshCw size={14} /> Refresh
               </button>
@@ -597,12 +595,12 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'RunPod' && <RunPodPanel />}
-
         {tab === 'Settings' && (
           <section>
-            <h1>Settings</h1>
+            <h1>การตั้งค่า</h1>
             <div className="panel">
+              <b>เชื่อมต่อ ComfyUI</b>
+              <p className="hint">เปิด Pod บน RunPod ให้ ComfyUI ทำงานก่อน จากนั้นวาง URL ของพอร์ต 8188 ที่นี่</p>
               <label>ComfyUI URL</label>
               <input
                 type="url"
@@ -610,13 +608,26 @@ export default function App() {
                 onChange={e => setUrl(e.target.value)}
                 placeholder="https://YOUR-POD-ID-8188.proxy.runpod.net"
               />
-              <button className="primary full" onClick={() => connect()} disabled={loading}>
-                {loading ? 'กำลังเชื่อมต่อ…' : 'Connect ComfyUI'}
-              </button>
+              <div className="connection-actions">
+                <button className="primary full" onClick={() => connect()} disabled={loading}>
+                  {loading ? 'กำลังตรวจสอบ…' : 'เชื่อมต่อ / ตรวจสอบ'}
+                </button>
+                {connected && <button className="small-btn full" onClick={disconnect}>ตัดการเชื่อมต่อ</button>}
+              </div>
               <p className="hint">
-                ใช้ URL ของ RunPod พอร์ต 8188 ไม่ต้องใส่ RunPod API Key
+                ใช้ URL HTTPS ของ RunPod พอร์ต 8188 ไม่ต้องใช้ RunPod API Key และไม่ต้องมี Backend Hosting
               </p>
               {connected && <p className="hint"><CheckCircle size={14} /> เชื่อมต่อสำเร็จ</p>}
+            </div>
+
+            <div className="panel">
+              <b>วิธีใช้งาน</b>
+              <ol className="setup-steps">
+                <li>สร้างและเปิด GPU Pod บน RunPod ด้วยตัวเอง</li>
+                <li>รอจน ComfyUI พร้อมใช้งาน แล้วคัดลอก HTTP URL ของพอร์ต 8188</li>
+                <li>วาง URL ด้านบนแล้วกดเชื่อมต่อ</li>
+                <li>กลับไปหน้า Generate เพื่อสร้างภาพ</li>
+              </ol>
             </div>
 
             <div className="panel">
