@@ -2,8 +2,9 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   Activity, Box, Cloud, Home, Image, Layers3,
   Settings, Wifi, WifiOff, RefreshCw, Server,
-  Play, Download, Clock, CheckCircle, AlertCircle
+  Play, Download, Clock, CheckCircle, AlertCircle, Workflow
 } from 'lucide-react';
+import WorkflowEditor from './components/WorkflowEditor.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
 
@@ -234,7 +235,7 @@ export default function App() {
     return workflow;
   }
 
-  async function generateImage() {
+  async function generateImage(workflowOverride = null) {
     if (!connected) {
       setError('กรุณา Connect ComfyUI ก่อน');
       setTab('Settings');
@@ -261,7 +262,7 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: makeWorkflow(),
+          prompt: workflowOverride || makeWorkflow(),
           client_id: 'comfyui-mobile'
         })
       });
@@ -327,6 +328,7 @@ export default function App() {
   const nav = [
     ['Home', Home],
     ['Generate', Image],
+    ['Workflow', Workflow],
     ['Models', Layers3],
     ['Queue', Activity],
     ['Settings', Settings]
@@ -423,6 +425,15 @@ export default function App() {
               <button onClick={() => setTab('Models')}><Layers3 /> โมเดล</button>
             </div>
           </section>
+        )}
+
+        {tab === 'Workflow' && (
+          <WorkflowEditor
+            connected={connected}
+            api={api}
+            initialWorkflow={makeWorkflow()}
+            onRun={generateImage}
+          />
         )}
 
         {tab === 'Models' && (
