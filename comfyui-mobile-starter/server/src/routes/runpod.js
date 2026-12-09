@@ -29,6 +29,13 @@ router.post('/pods', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.get('/pods/:id/readiness', async (req, res, next) => {
+  try {
+    const id = idSchema.parse(req.params.id);
+    res.json(await runpod.checkComfyUI(id));
+  } catch (e) { next(e); }
+});
+
 router.get('/pods/:id', async (req, res, next) => {
   try {
     const id = idSchema.parse(req.params.id);
