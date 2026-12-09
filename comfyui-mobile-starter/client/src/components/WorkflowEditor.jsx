@@ -270,7 +270,7 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
                   const targetInputs = Object.keys(graph[edge.to]?.inputs || {});
                   const inputIndex = targetInputs.indexOf(edge.input);
                   const x1 = from.x + NODE_W;
-                  const y1 = from.y + NODE_TOP + 18 + edge.output * 18;
+                  const y1 = from.y + NODE_TOP + 16 + Object.keys(graph[edge.from]?.inputs || {}).length * NODE_ROW + 15;
                   const x2 = to.x;
                   const y2 = to.y + NODE_TOP + 18 + Math.max(0, inputIndex) * NODE_ROW;
                   const bend = Math.max(40, Math.abs(x2 - x1) * 0.45);
@@ -320,8 +320,8 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
                       return <div className="workflow-canvas-input" key={inputName}>
                         <button
                           className={`workflow-socket input-socket ${linked ? 'linked' : ''} ${linkSource ? 'connect-target' : ''}`}
-                          title={linkSource ? `เชื่อมเข้ากับ ${inputName}` : 'Input'}
-                          onClick={() => linkSource && connectNodes(id, inputName)}
+                          title={linkSource ? `เชื่อมเข้ากับ ${inputName}` : linked ? 'แตะเพื่อตัดการเชื่อมต่อ' : 'Input'}
+                          onClick={() => linkSource ? connectNodes(id, inputName) : linked ? updateInput(id, inputName, '', value) : null}
                         />
                         <label>
                           <span>{inputName}{linked ? ` ← #${value[0]}` : ''}</span>
