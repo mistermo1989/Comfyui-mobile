@@ -38,7 +38,7 @@ function makeTemplateWorkflow(templateId) {
 }
 
 function cleanUrl(value) {
-  return value.trim().replace(/\\/+$/, '');
+  return value.trim().replace(/\/+$/, '');
 }
 
 function downloadLabel(state) {
@@ -495,17 +495,18 @@ export default function App() {
           url: model.url
         }))
       });
-      const failed = [];
+      const results = result.results || [];
+      const failed = results.filter(item => !item.success)
+        .map(item => `${item.file}: ${item.error || 'ไม่สามารถเริ่มดาวน์โหลด'}`);
       setDownloadStates(previous => {
         const next = { ...previous };
-        (result.results || []).forEach(item => {
+        results.forEach(item => {
           next[item.file] = {
             status: item.success ? 'queued' : 'error',
             download_id: item.download_id,
             error: item.error,
             progress: 0
           };
-          if (!item.success) failed.push(`${item.file}: ${item.error || 'ไม่สามารถเริ่มดาวน์โหลด'}`);
         });
         return next;
       });
