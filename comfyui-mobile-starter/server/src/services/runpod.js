@@ -80,8 +80,8 @@ export const runpod = {
       throw error;
     }
 
-    const selectedTemplate = templateId || env.RUNPOD_POD_TEMPLATE_ID;
     const selectedImage = image;
+    const selectedTemplate = selectedImage ? '' : (templateId || env.RUNPOD_POD_TEMPLATE_ID);
     if (!selectedTemplate && !selectedImage) {
       const error = new Error('Provide an image or configure RUNPOD_POD_TEMPLATE_ID before creating a Pod');
       error.status = 400;
