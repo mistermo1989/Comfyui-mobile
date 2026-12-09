@@ -11,7 +11,10 @@ const createPodSchema = z.object({
   cloud: z.enum(['SECURE', 'COMMUNITY']).default('COMMUNITY'),
   image: z.string().trim().min(1).max(512).optional(),
   templateId: z.string().trim().min(1).max(128).optional()
-}).strict();
+}).strict().refine(
+  (value) => Boolean(value.image) !== Boolean(value.templateId),
+  { message: 'Provide exactly one of image or templateId', path: ['image'] }
+);
 
 router.get('/gpus', async (_req, res, next) => {
   try { res.json(await runpod.listGpus()); } catch (e) { next(e); }
