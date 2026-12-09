@@ -342,3 +342,49 @@ main { padding: 18px; }
 }
 .readiness-ready a { color: #b7d9ff; font-size: 11px; }
 .readiness-ready small { color: #b6c8c2; font-size: 10px; line-height: 1.5; }
+
+
+/* Mobile-first usability pass */
+.panel select, .panel textarea, .panel input[type="number"], .panel input[type="url"] {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 13px;
+  margin: 0 0 14px;
+  border: 1px solid #34415e;
+  border-radius: 11px;
+  background: #0b1322;
+  color: #eef2ff;
+  font: inherit;
+  font-size: 14px;
+}
+.panel textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
+.panel select:focus, .panel textarea:focus, .panel input:focus {
+  outline: none;
+  border-color: #8178ff;
+  box-shadow: 0 0 0 3px #8178ff22;
+}
+.panel label { margin: 12px 0 7px; color: #cbd5ef; font-weight: 600; }
+.panel > b { display: block; margin-bottom: 7px; }
+.panel .hint { margin: 5px 0 12px; }
+.connection-actions { display: grid; gap: 9px; }
+.setup-steps { padding-left: 22px; margin: 12px 0 2px; color: #b8c5dd; font-size: 13px; line-height: 1.8; }
+.bottom-nav { justify-content: space-evenly; }
+.bottom-nav button { flex: 1; min-width: 0; }
+.bottom-nav button.active { position: relative; }
+.bottom-nav button.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 28px;
+  height: 2px;
+  border-radius: 0 0 3px 3px;
+  background: #9c94ff;
+}
+.generate-btn { min-height: 50px; font-size: 14px; }
+.model-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #25334e; }
+.model-row span { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 380px) {
+  .bottom-nav small { font-size: 9px; }
+  .bottom-nav button { gap: 4px; }
+  .panel { padding: 12px; }
+}
