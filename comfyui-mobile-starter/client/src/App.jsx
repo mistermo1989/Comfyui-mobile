@@ -8,6 +8,35 @@ import WorkflowEditor from './components/WorkflowEditor.jsx';
 
 const SAVED_URL = localStorage.getItem('comfyui_url') || '';
 
+const TEMPLATE_CATALOG = [{
+  id: 'z-image-turbo',
+  name: 'Z-Image Turbo',
+  category: 'Text to Image',
+  description: 'Comfy-Org official workflow · 8 steps · BF16',
+  source: 'https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_z_image_turbo.json',
+  models: [
+    { node: 'UNETLoader', input: 'unet_name', file: 'z_image_turbo_bf16.safetensors', folder: 'diffusion_models', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors' },
+    { node: 'CLIPLoader', input: 'clip_name', file: 'qwen_3_4b.safetensors', folder: 'text_encoders', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors' },
+    { node: 'VAELoader', input: 'vae_name', file: 'ae.safetensors', folder: 'vae', url: 'https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors' }
+  ]
+}];
+
+function makeTemplateWorkflow(templateId) {
+  if (templateId !== 'z-image-turbo') return {};
+  return {
+    '1': { class_type: 'UNETLoader', inputs: { unet_name: 'z_image_turbo_bf16.safetensors', weight_dtype: 'default' } },
+    '2': { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen_3_4b.safetensors', type: 'lumina2', device: 'default' } },
+    '3': { class_type: 'VAELoader', inputs: { vae_name: 'ae.safetensors' } },
+    '4': { class_type: 'CLIPTextEncode', inputs: { text: 'A cinematic portrait, natural skin texture, detailed lighting', clip: ['2', 0] } },
+    '5': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
+    '6': { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['1', 0], shift: 3 } },
+    '7': { class_type: 'EmptySD3LatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
+    '8': { class_type: 'KSampler', inputs: { seed: 0, steps: 8, cfg: 1, sampler_name: 'res_multistep', scheduler: 'simple', denoise: 1, model: ['6', 0], positive: ['4', 0], negative: ['5', 0], latent_image: ['7', 0] } },
+    '9': { class_type: 'VAEDecode', inputs: { samples: ['8', 0], vae: ['3', 0] } },
+    '10': { class_type: 'SaveImage', inputs: { filename_prefix: 'z-image-turbo', images: ['9', 0] } }
+  };
+}
+
 function cleanUrl(value) {
   return value.trim().replace(/\/+$/, '');
 }
@@ -19,6 +48,11 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [serverInfo, setServerInfo] = useState(null);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [selectedTemplateWorkflow, setSelectedTemplateWorkflow] = useState(null);
+  const [templateCheck, setTemplateCheck] = useState(null);
+  const [templateCheckLoading, setTemplateCheckLoading] = useState(false);
+  const [runpodDirectAvailable, setRunpodDirectAvailable] = useState(null);
 
   const [checkpoints, setCheckpoints] = useState([]);
   const [loras, setLoras] = useState([]);
@@ -326,8 +360,36 @@ export default function App() {
     throw new Error('หมดเวลารอภาพ กรุณาตรวจสอบ Queue ใน ComfyUI');
   }
 
+  const selectedTemplateInfo = TEMPLATE_CATALOG.find(item => item.id === selectedTemplate);
+
+  async function checkTemplateModels() {
+    if (!connected || !selectedTemplateInfo) return;
+    setTemplateCheckLoading(true);
+    setError('');
+    try {
+      const response = await api('/object_info');
+      const data = await response.json();
+      const statuses = selectedTemplateInfo.models.map(model => {
+        const choices = data?.[model.node]?.input?.required?.[model.input]?.[0];
+        return { ...model, available: Array.isArray(choices) && choices.includes(model.file) };
+      });
+      setTemplateCheck(statuses);
+      try { await api('/server_download/status'); setRunpodDirectAvailable(true); }
+      catch { setRunpodDirectAvailable(false); }
+    } catch (e) {
+      setError('ตรวจสอบโมเดลไม่สำเร็จ: ' + e.message);
+    } finally {
+      setTemplateCheckLoading(false);
+    }
+  }
+
+  function openComfyUIDownload() {
+    if (url) window.open(cleanUrl(url), '_blank', 'noopener,noreferrer');
+  }
+
   const nav = [
     ['Home', Home],
+    ['Templates', Workflow],
     ['Workflow', Workflow],
     ['Queue', Activity],
     ['Settings', Settings]
@@ -421,11 +483,72 @@ export default function App() {
           </section>
         )}
 
+        {tab === 'Templates' && (
+          <section className="templates-page">
+            <div className="section-heading">
+              <div>
+                <h1>Workflow Templates</h1>
+                <p className="hint">เลือก Workflow ก่อนเข้าไปแก้ไขใน Workflow Editor</p>
+              </div>
+              <Workflow size={24} />
+            </div>
+            {!connected && <div className="panel">เชื่อมต่อ ComfyUI ก่อนตรวจสอบโมเดลและใช้งาน Template</div>}
+            {TEMPLATE_CATALOG.map(item => (
+              <div className="panel template-card" key={item.id}>
+                <div className="row">
+                  <div>
+                    <b>{item.name}</b>
+                    <p className="hint">{item.category} · {item.description}</p>
+                  </div>
+                  <span className="hint">Official</span>
+                </div>
+                <p className="hint">โมเดลที่ต้องใช้</p>
+                <div className="template-model-list">
+                  {item.models.map(model => {
+                    const status = selectedTemplate === item.id ? templateCheck?.find(entry => entry.file === model.file) : null;
+                    return (
+                      <div className="template-model-row" key={model.file}>
+                        <span>{model.file}<small>models/{model.folder}</small></span>
+                        <b className={status ? (status.available ? 'model-present' : 'model-missing') : ''}>
+                          {status ? (status.available ? 'พบใน Pod' : 'ไม่พบ') : 'ยังไม่ตรวจสอบ'}
+                        </b>
+                        {status && !status.available && (
+                          <button className="small-btn" onClick={openComfyUIDownload}>
+                            <Download size={13} /> Download to Pod
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="workflow-add-row">
+                  <button className="small-btn" onClick={() => { setSelectedTemplate(item.id); setTemplateCheck(null); checkTemplateModels(); }} disabled={!connected || templateCheckLoading}>
+                    <RefreshCw size={13} /> {templateCheckLoading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบโมเดล'}
+                  </button>
+                  <a className="small-btn" href={item.source} target="_blank" rel="noreferrer">ต้นฉบับ</a>
+                  <button className="primary" onClick={() => {
+                    setSelectedTemplate(item.id);
+                    setSelectedTemplateWorkflow(makeTemplateWorkflow(item.id));
+                    setTab('Workflow');
+                  }}>ใช้ Template นี้</button>
+                </div>
+                {selectedTemplate === item.id && templateCheck && (
+                  <p className="hint">
+                    {runpodDirectAvailable
+                      ? 'พบ RunpodDirect ใน Pod แล้ว ปุ่ม Download to Pod จะเปิด ComfyUI เพื่อใช้ตัวดาวน์โหลดในหน้าต่าง Missing Models'
+                      : 'ปุ่ม Download to Pod จะเปิด ComfyUI เพื่อให้ใช้ตัวดาวน์โหลดในหน้าต่าง Missing Models หาก Pod ติดตั้ง RunpodDirect อยู่'}
+                  </p>
+                )}
+              </div>
+            ))}
+          </section>
+        )}
+
         {tab === 'Workflow' && (
           <WorkflowEditor
             connected={connected}
             api={api}
-            initialWorkflow={makeWorkflow()}
+            initialWorkflow={selectedTemplateWorkflow || makeWorkflow()}
             onRun={generateImage}
           />
         )}
