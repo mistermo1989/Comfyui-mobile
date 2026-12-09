@@ -242,14 +242,15 @@ export default function App() {
       return;
     }
 
-    if (!checkpoint) {
+    if (!workflowOverride && !checkpoint) {
       setError('ไม่พบ Checkpoint กรุณาตรวจสอบโมเดลใน Pod');
       setTab('Models');
       return;
     }
 
-    if (!prompt.trim()) {
+    if (!workflowOverride && !prompt.trim()) {
       setError('กรุณาใส่ Prompt ก่อนสร้างภาพ');
+      setTab('Generate');
       return;
     }
 
