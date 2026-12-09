@@ -514,7 +514,7 @@ export default function App() {
                         </b>
                         {status && !status.available && (
                           <button className="small-btn" onClick={openComfyUIDownload}>
-                            <Download size={13} /> Download to Pod
+                            <Download size={13} /> เปิด ComfyUI เพื่อดาวน์โหลดลง Pod
                           </button>
                         )}
                       </div>
@@ -535,8 +535,8 @@ export default function App() {
                 {selectedTemplate === item.id && templateCheck && (
                   <p className="hint">
                     {runpodDirectAvailable
-                      ? 'พบ RunpodDirect ใน Pod แล้ว ปุ่ม Download to Pod จะเปิด ComfyUI เพื่อใช้ตัวดาวน์โหลดในหน้าต่าง Missing Models'
-                      : 'ปุ่ม Download to Pod จะเปิด ComfyUI เพื่อให้ใช้ตัวดาวน์โหลดในหน้าต่าง Missing Models หาก Pod ติดตั้ง RunpodDirect อยู่'}
+                      ? 'พบ RunpodDirect แล้ว แต่ส่วนขยายอนุญาตให้เริ่มดาวน์โหลดจากหน้า ComfyUI โดยตรงเท่านั้น กดปุ่มเพื่อเปิด ComfyUI แล้วเลือก Templates → Z-Image Turbo → Download to Pod ในหน้าต่าง Missing Models'
+                      : 'ไม่พบ RunpodDirect API ใน Pod หากไม่มีส่วนขยายนี้จะยังดาวน์โหลดลง Pod จากแอปไม่ได้ กดเปิด ComfyUI เพื่อตรวจสอบส่วนขยายก่อน'}
                   </p>
                 )}
               </div>
