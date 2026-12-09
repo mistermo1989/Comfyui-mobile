@@ -326,3 +326,19 @@ main { padding: 18px; }
 .pod-actions { display: flex; gap: 8px; margin-top: 14px; }
 .pod-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .runpod-footnote { margin-top: 14px; }
+
+
+.readiness-ready {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #23634e;
+  border-radius: 10px;
+  background: #12352e;
+  color: #a8f0d0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.readiness-ready a { color: #b7d9ff; font-size: 11px; }
+.readiness-ready small { color: #b6c8c2; font-size: 10px; line-height: 1.5; }
