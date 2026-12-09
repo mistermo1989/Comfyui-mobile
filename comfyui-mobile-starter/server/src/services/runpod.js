@@ -31,6 +31,48 @@ export const runpod = {
   listPods: () => request('/pods'),
   getPod: (id) => request(`/pods/${encodeURIComponent(id)}`),
 
+  checkComfyUI: async (id) => {
+    const pod = await request(`/pods/${encodeURIComponent(id)}`);
+    const status = String(pod.status || pod.desiredStatus || '').toUpperCase();
+    const ports = pod.runtime?.ports || [];
+    const portExposed = ports.some((port) =>
+      Number(port.privatePort ?? port.private) === 8188 &&
+      String(port.type || 'http').toLowerCase() === 'http'
+    );
+    const comfyuiUrl = `https://${encodeURIComponent(id)}-8188.proxy.runpod.net`;
+
+    if (status !== 'RUNNING' || !pod.runtime || !portExposed) {
+      return {
+        podId: id,
+        status: status || 'UNKNOWN',
+        ready: false,
+        comfyuiUrl,
+        reason: status !== 'RUNNING'
+          ? 'Pod ยังไม่อยู่ในสถานะ RUNNING'
+          : !pod.runtime
+            ? 'Container ยังเริ่มทำงานไม่เสร็จ'
+            : 'ไม่พบพอร์ต HTTP 8188 ที่เปิดใช้งาน'
+      };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    try {
+      const response = await fetch(`${comfyuiUrl}/system_stats`, {
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        return { podId: id, status, ready: false, comfyuiUrl, reason: `ComfyUI ตอบ HTTP ${response.status}` };
+      }
+      await response.json().catch(() => null);
+      return { podId: id, status, ready: true, comfyuiUrl };
+    } catch {
+      return { podId: id, status, ready: false, comfyuiUrl, reason: 'ยังติดต่อ ComfyUI ไม่ได้ กรุณารอสักครู่แล้วตรวจอีกครั้ง' };
+    } finally {
+      clearTimeout(timeout);
+    }
+  },
+
   createPod: ({ gpuId, gpuCount = 1, diskGb = env.RUNPOD_CONTAINER_DISK_GB, cloud = 'COMMUNITY', image, templateId }) => {
     if (env.RUNPOD_VOLUME_GB !== 0) {
       const error = new Error('Temporary storage policy requires RUNPOD_VOLUME_GB=0');
