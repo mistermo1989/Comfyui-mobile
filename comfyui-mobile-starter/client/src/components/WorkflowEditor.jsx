@@ -293,20 +293,21 @@ export default function WorkflowEditor({ connected, api, initialWorkflow, onRun 
                       if (e.button !== 0) return;
                       e.preventDefault();
                       setActiveNode(id);
+                      const header = e.currentTarget;
                       const startX = e.clientX;
                       const startY = e.clientY;
                       const origin = positions[id] || { x: 0, y: 0 };
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      header.setPointerCapture(e.pointerId);
                       const move = ev => setPositions(prev => ({ ...prev, [id]: {
                         x: Math.max(0, origin.x + (ev.clientX - startX) / zoom),
                         y: Math.max(0, origin.y + (ev.clientY - startY) / zoom)
                       }}));
                       const stop = ev => {
-                        e.currentTarget.removeEventListener('pointermove', move);
-                        e.currentTarget.removeEventListener('pointerup', stop);
+                        header.removeEventListener('pointermove', move);
+                        header.removeEventListener('pointerup', stop);
                       };
-                      e.currentTarget.addEventListener('pointermove', move);
-                      e.currentTarget.addEventListener('pointerup', stop);
+                      header.addEventListener('pointermove', move);
+                      header.addEventListener('pointerup', stop);
                     }}
                   >
                     <span>{node.class_type}</span>
