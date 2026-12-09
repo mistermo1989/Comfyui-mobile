@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Cloud, Cpu, HardDrive, RefreshCw, Power, Trash2, Server, ShieldCheck } from 'lucide-react';
 
-const clean = value => String(value || '').trim().replace(/\\/+$/, '');
+const clean = value => String(value || '').trim().replace(/\/+$/, '');
 
 function getGpuName(gpu) {
   return gpu.displayName || gpu.name || gpu.id || 'Unknown GPU';
