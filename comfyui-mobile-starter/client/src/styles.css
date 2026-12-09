@@ -305,3 +305,24 @@ main { padding: 18px; }
   .stat { padding: 10px; }
   .stat b { font-size: 15px; }
 }
+
+
+/* RunPod Manager */
+.runpod-page h1 { font-size: 22px; }
+.runpod-title { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.runpod-title svg { color: #a49cff; }
+.runpod-policy { display: flex; align-items: center; gap: 7px; color: #9be6c5; font-size: 11px; line-height: 1.5; margin: 10px 0; }
+.runpod-page select {
+  width: 100%;
+  padding: 12px;
+  margin: 0 0 12px;
+  border: 1px solid #34415e;
+  border-radius: 10px;
+  background: #0b1322;
+  color: #eef2ff;
+}
+.runpod-page .small-btn.full { justify-content: center; margin: 0 0 12px; }
+.runpod-or { text-align: center; color: #71809d; font-size: 11px; margin: -2px 0 10px; }
+.pod-actions { display: flex; gap: 8px; margin-top: 14px; }
+.pod-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.runpod-footnote { margin-top: 14px; }
