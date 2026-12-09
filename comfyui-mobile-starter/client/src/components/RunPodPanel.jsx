@@ -8,7 +8,7 @@ function getGpuName(gpu) {
 }
 
 function getPodStatus(pod) {
-  return pod.desiredStatus || pod.runtime?.uptimeInSeconds != null ? (pod.desiredStatus || 'RUNNING') : (pod.desiredStatus || pod.status || 'UNKNOWN');
+  return pod.status || pod.desiredStatus || pod.runtimeStatus || 'UNKNOWN';
 }
 
 export default function RunPodPanel() {
@@ -213,7 +213,9 @@ export default function RunPodPanel() {
       {pods.map((pod, index) => {
         const id = pod.id || pod.podId || String(index);
         const status = getPodStatus(pod);
-        const running = String(status).toUpperCase() === 'RUNNING';
+        const runtimeState = String(pod.runtimeStatus || '').toLowerCase();
+        const running = String(status).toUpperCase() === 'RUNNING' && (runtimeState === '' || runtimeState === 'running');
+        const stopped = ['EXITED', 'STOPPED'].includes(String(status).toUpperCase()) || runtimeState === 'stopped';
         return (
           <div className="pod-card" key={id}>
             <div className="row">
@@ -224,7 +226,7 @@ export default function RunPodPanel() {
             {pod.runtime?.uptimeInSeconds != null && <p className="hint">Uptime: {Math.floor(pod.runtime.uptimeInSeconds / 60)} min</p>}
             {running && <p className="runpod-policy"><AlertTriangle size={14} /> Pod ทำงานอยู่และอาจมีค่าใช้จ่ายต่อเนื่อง</p>}
             <div className="pod-actions">
-              {!running && <button className="small-btn" onClick={() => podAction(id, 'start')} disabled={busy}><Power size={14} /> Start</button>}
+              {stopped && <button className="small-btn" onClick={() => podAction(id, 'start')} disabled={busy}><Power size={14} /> Start</button>}
               {running && <button className="small-btn" onClick={() => podAction(id, 'stop')} disabled={busy}><Power size={14} /> Stop</button>}
               <button className="danger" onClick={() => podAction(id, 'terminate')} disabled={busy}><Trash2 size={14} /> Terminate</button>
             </div>
