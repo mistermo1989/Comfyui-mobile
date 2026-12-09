@@ -362,14 +362,14 @@ export default function App() {
 
   const selectedTemplateInfo = TEMPLATE_CATALOG.find(item => item.id === selectedTemplate);
 
-  async function checkTemplateModels() {
-    if (!connected || !selectedTemplateInfo) return;
+  async function checkTemplateModels(template = selectedTemplateInfo) {
+    if (!connected || !template) return;
     setTemplateCheckLoading(true);
     setError('');
     try {
       const response = await api('/object_info');
       const data = await response.json();
-      const statuses = selectedTemplateInfo.models.map(model => {
+      const statuses = template.models.map(model => {
         const choices = data?.[model.node]?.input?.required?.[model.input]?.[0];
         return { ...model, available: Array.isArray(choices) && choices.includes(model.file) };
       });
@@ -522,7 +522,7 @@ export default function App() {
                   })}
                 </div>
                 <div className="workflow-add-row">
-                  <button className="small-btn" onClick={() => { setSelectedTemplate(item.id); setTemplateCheck(null); checkTemplateModels(); }} disabled={!connected || templateCheckLoading}>
+                  <button className="small-btn" onClick={() => { setSelectedTemplate(item.id); setTemplateCheck(null); checkTemplateModels(item); }} disabled={!connected || templateCheckLoading}>
                     <RefreshCw size={13} /> {templateCheckLoading ? 'กำลังตรวจสอบ…' : 'ตรวจสอบโมเดล'}
                   </button>
                   <a className="small-btn" href={item.source} target="_blank" rel="noreferrer">ต้นฉบับ</a>
