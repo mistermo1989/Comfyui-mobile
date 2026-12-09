@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/runpod-provisioning
     paths:
       - 'comfyui-mobile-starter/client/**'
       - 'android/**'
